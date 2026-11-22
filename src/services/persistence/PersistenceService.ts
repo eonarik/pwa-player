@@ -1,8 +1,7 @@
 // src/services/persistence/PersistenceService.ts
 
 import { get, set, del } from 'idb-keyval';
-import type { PersistedPlayback, PersistedState, PersistedTrack } from './types';
-import type { Track } from '@/types/track';
+import type { PersistedPlayback, PersistedState } from './types';
 import { logger } from '@/utils/logger';
 
 const STATE_KEY = 'player:state';
@@ -118,14 +117,6 @@ export class PersistenceService {
 
   async clearPlayback(): Promise<void> {
     await del(PLAYBACK_KEY);
-  }
-
-  /**
-   * Для обратной совместимости с вызывающим кодом (playerPersistence.ts).
-   * Возвращает Track как есть (idb-keyval умеет хранить FileSystemFileHandle).
-   */
-  toPersisted(track: Track): PersistedTrack {
-    return track;
   }
 }
 

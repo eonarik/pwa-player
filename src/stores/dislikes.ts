@@ -10,16 +10,7 @@ import { createLibraryWriter } from './library';
 import { merge, apply, saveCachesForPlugins } from '@/services/library/TrackMerger';
 import type { Track } from '@/types/track';
 import { useUiSettingsStore } from './uiSettings';
-
-function isStrictSameTrack(existing: Track, incoming: Track): boolean {
-  const existingArtist = (existing.artist || '').trim().toLowerCase();
-  const incomingArtist = (incoming.artist || '').trim().toLowerCase();
-  if (existingArtist !== incomingArtist) return false;
-
-  const existingTitle = (existing.title || '').trim().toLowerCase();
-  const incomingTitle = (incoming.title || '').trim().toLowerCase();
-  return existingTitle === incomingTitle;
-}
+import { isStrictSameTrack } from '@/utils/trackMatch';
 
 export const useDislikesStore = defineStore('dislikes', () => {
   const dislikes = ref<DislikesCollection>({

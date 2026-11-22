@@ -239,6 +239,11 @@ export function useLogiiChanges(deps: UseLogiiChangesDeps): LogiiChangesResult {
   // CUEI-0022: какие urlPath были подавлены в текущем скане (штатные удаления)
   let suppressedInRun: string[] = [];
 
+  // CUEI-0025: discard stale response при быстром переключении сезонов/папок.
+  // Аналогично useLogiiTrack.requestId — каждый вызов async-метода захватывает
+  // seasonUrlPath и отбрасывает результат, если computed уже сменился.
+  let changeId = 0;
+
   async function initScan(prevSnapshot: LogiiSeasonSnapshot | null): Promise<void> {
     // CUEI-0022: forget протухших отметок (не дождались завершённого скана)
     const cutoff = Date.now() - SUPPRESS_TTL_MS;
@@ -436,9 +441,14 @@ export function useLogiiChanges(deps: UseLogiiChangesDeps): LogiiChangesResult {
   }
 
   async function processSnapshot(snapshot: LogiiSeasonSnapshot): Promise<void> {
+    // CUEI-0025: захватываем идентификатор вызова и сезон. Если сезон
+    // сменился до завершения — результат устарел, отбрасываем.
+    const thisChange = ++changeId;
+    const seasonAtStart = snapshot.seasonUrlPath;
     isSyncing.value = true;
     try {
       const prev = await readSnapshot(snapshot.seasonUrlPath);
+      if (thisChange !== changeId || deps.seasonUrlPath.value !== seasonAtStart) return;
       if (!prev) {
         // Первый снимок — просто сохраняем, не спамим событиями
         await writeSnapshot(snapshot.seasonUrlPath, snapshot);
@@ -447,6 +457,7 @@ export function useLogiiChanges(deps: UseLogiiChangesDeps): LogiiChangesResult {
       }
 
       const events = diffSnapshots(prev, snapshot);
+      if (thisChange !== changeId || deps.seasonUrlPath.value !== seasonAtStart) return;
       if (events.length > 0) {
         pendingEvents.value = events;
         unreadCount.value = events.length;
@@ -462,17 +473,24 @@ export function useLogiiChanges(deps: UseLogiiChangesDeps): LogiiChangesResult {
       await writeSnapshot(snapshot.seasonUrlPath, snapshot);
       await writeLastScan(snapshot.seasonUrlPath, snapshot.updatedAt);
     } finally {
-      isSyncing.value = false;
+      // CUEI-0025: isSyncing сбрасывает только последний (актуальный) вызов,
+      // чтобы устаревший не погасил индикатор нового скана.
+      if (thisChange === changeId && deps.seasonUrlPath.value === seasonAtStart) {
+        isSyncing.value = false;
+      }
     }
-  }
+   }
 
   async function processTextChange(
     seasonUrlPath: string,
     remotePath: string,
     modified: string | null,
   ): Promise<void> {
+    // CUEI-0025: сезон мог смениться во время чтения снимка из IDB.
+    const thisChange = ++changeId;
     try {
       const prev = await readSnapshot(seasonUrlPath);
+      if (thisChange !== changeId || deps.seasonUrlPath.value !== seasonUrlPath) return;
       if (!prev) return;
 
       const prevEntry = prev.files.get(remotePath);

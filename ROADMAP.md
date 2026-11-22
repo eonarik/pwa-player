@@ -16,6 +16,24 @@
 - [x] [CUEI-0010] Адаптация Логий под мобильные (карусель-пейджер: авторы → папки → контент, свайп, точки-индикатор, inline CRUD)
 - [x] [CUEI-0025] Если переключить на другую папку топа, ее содержимое начнет подгружаться. если в это время резко переключиться обратно - можно пронаблюдать как корректный контент заменяется загруженным из предыдущей папки.
       upd: id исправлен с CUEI-0023 (был дубликат с done-пунктом).
+      Реализовано в 0.20.0: changeId в useLogiiChanges (processSnapshot/processTextChange), аналог requestId из useLogiiTrack.
+- [x] [CUEI-0004] FolderRoute тихо редиректит на home, если папки нет, а библиотека не пуста.
+      Реализовано в 0.20.0: toastService.info('Папка не найдена') перед router.replace.
+- [x] [CUEI-0021] Если в источниках есть path, то при опции "Показать источник" выводить последние три секции, остальное скрыть за ...
+      Реализовано в 0.20.0: useTrackDisplay.extractPathTail для cloud/local источников.
+- [x] [CUEI-0026] `metadataPersistenceService.load()` не вызывается при старте: кэш автопоиска не подгружается, not-found TTL не работает между сессиями.
+      Реализовано в 0.20.0 (объединено с CUEI-0027).
+- [x] [CUEI-0027] `metadataService.flush()` в fast phase bootstrap — объединён с CUEI-0026.
+      Реализовано в 0.20.0: load() перед flush() в useAppBootstrap.
+- [x] [CUEI-0029] `PersistenceService.toPersisted(track)` — identity-функция, вызовов нет, мёртвый код.
+      Реализовано в 0.20.0: метод удалён вместе с неиспользуемыми импортами.
+- [x] [CUEI-0031] `isStrictSameTrack` дублируется в `history.ts` и `dislikes.ts`. Вынести в общий модуль.
+      Реализовано в 0.20.0: utils/trackMatch.ts, импорты в history/dislikes.
+- [x] [CUEI-0032] Три persistence-сервиса (`PlaylistPersistenceService`, `HistoryPersistenceService`, `DislikesPersistenceService`) — копипаста. Кандидат на обобщение через `createDebouncedPersistence<T>`.
+      Реализовано в 0.20.0: createDebouncedPersistence с entryFieldName для обратной совместимости.
+- [x] [CUEI-0034] Нормализация `pluginId` и `sources` при restore.
+      Реализовано в 0.20.0: нормализация track.pluginId в library.restore.
+      Примечание: нормализуется только pluginId относительно sources[0]; полная normalizeSources (сортировка по priority) не применяется — это отдельная задача при необходимости.
 
 ## todo
 
@@ -27,12 +45,6 @@
       Ожидаемо: у каждого корня уникальный непустой urlPath (например, handle.name для всех, включая первый), либо явное правило разрешения коллизий.
       Код: src/plugins/local/index.ts → load, ветка if (handles[0] && handle.name === handles[0].name).
 
-- [ ] [CUEI-0004] FolderRoute тихо редиректит на home, если папки нет, а библиотека не пуста
-      Симптом: пользователь открыл закладку/ссылку на папку, которой уже нет (переименована на Диске, удалена, скан не прошёл) — его молча выкидывает на home, без объяснения.
-      Ожидаемо: тост «Папка не найдена» или экран «Папка недоступна» с кнопкой «На главную».
-      Код: src/views/FolderRoute.vue → watch([currentFolder, pluginId]) → router.replace({ name: 'home' }).
-      Приоритет: низкий-средний (UX, не ломает данные).
-
 ### normal priority
 
 #### Логии
@@ -43,10 +55,13 @@
 - [ ] [CUEI-0014] Storybook для виджетов плагинов (BandPlayerWidget, YandexLoginGate) — нужны моки `audioService`/сторов
 - [ ] [CUEI-0019] Перенести апи радио на прокси (есть проблема блокирования в некоторых провайдерах интернета)
 - [ ] [CUEI-0020] Добавить скелетоны на loading во все возможные списки компонентов. Создать сторис для разного вида скелетонов
-- [ ] [CUEI-0021] Если в источниках есть path, то при опции "Показать источник" выводить последние три секции, остальное скрыть за ...
-      например: .../Folder1/Folder2/Folder3
-- [ ] [CUEI-0001] Прогресс и статус пересканирования локальных папок (UX)
-      Изначально был в bugs как «папки не помечаются статусами при force scan». При проверке кода: архитектура работает корректно, rescanFolder (src/plugins/local/settings.ts) делает полный rebuildAndSave() без прогресса. Претензия только к визуальному оформлению: неясно, какая папка пересканируется и каков прогресс.
+- [ ] [CUEI-0001] Прогресс и статус пересканирования папок в диске (UX). Претензия только к визуальному оформлению: неясно, какая папка пересканируется и каков прогресс.
+- [ ] [CUEI-0035] Добавить проверку доступности токена СберЗвука. Добавить проверку аналогично проверки доступности ЯндексДиска
+- [ ] [CUEI-0036] Удалить кнопку "найти в сберзвуке", вместо нее реализовать интерфейс, в котором:
+      можно будет найти треки батчем в стримингах;
+      найти трек в стриминге отдельно (на случай, если трек не найден, но есть вероятность, что он есть, просто по трешолду не прошел) (у нас есть реализация поиска в стриминге в Логиях, можно унифицировать);
+      скачать трек на себе на яндекс диск (тоже есть реализация в Логиях);
+- [ ] [CUEI-0037] Добавить crud для ресурсов яндекс диска (аналогично Логиям, включая переключатель)
 
 ### low priority
 
@@ -61,24 +76,9 @@
 
 Найдено при ревизии документации (`docs/services.md`, `docs/stores.md`, `docs/architecture.md`, `docs/conventions.md`). Не баги данных, но стоит закрыть.
 
-- [ ] [CUEI-0026] `metadataPersistenceService.load()` не вызывается при старте: кэш автопоиска не подгружается, not-found TTL не работает между сессиями.
-      Код: `src/services/persistence/MetadataPersistenceService.ts` (load), `src/main.ts` / `src/composables/useAppBootstrap.ts` (нет вызова).
-      Объединено с CUEI-0027: в fast phase bootstrap стоит `await metadataService.flush()` (`useAppBootstrap.ts`) — вероятно, должно быть `load()` (flush перед restore бессмыслен). Чинить вместе, одна правка в одном файле.
-      Docs: `docs/services.md` (Metadata), `docs/stores.md` (порядок инициализации), `docs/architecture.md` (Bootstrap).
-- [ ] [CUEI-0029] `PersistenceService.toPersisted(track)` — identity-функция, вызовов нет (grep по src), мёртвый код. Удалить при ближайшем касании `PersistenceService`.
-      Код: `src/services/persistence/PersistenceService.ts` → `toPersisted`.
-      Docs: `docs/services.md` (Persistence).
 - [ ] [CUEI-0030] `AudioService.unload()` vs `releaseCurrent()` — почти идентичны (разница: `unload` делает `hls.destroy()` + `hls.reset()`, `releaseCurrent` — нет; разные telemetry-события). Оба метода живы: `unload` — `src/stores/player/actions/playback.ts`, `releaseCurrent` — `src/composables/usePluginActions.ts`. Ветка «удалить» неактуальна. Остаётся: объединить или задокументировать семантику. Вероятный исход — задокументировать: `unload` рвёт HLS-поток (`hls.destroy`/`reset`), для radio/HLS это осмысленная разница; `releaseCurrent` оставляет HLS-контроллер живым.
       Код: `src/services/audio/AudioService/AudioService.ts`.
       Docs: `docs/services.md` (Audio).
-- [ ] [CUEI-0031] `isStrictSameTrack` дублируется в `history.ts` и `dislikes.ts`. Вынести в общий модуль (например, `src/services/library/mergeHelpers.ts`).
-      Код: `src/stores/history.ts`, `src/stores/dislikes.ts`.
-      Docs: `docs/stores.md` (useHistoryStore, useDislikesStore).
-- [ ] [CUEI-0032] Три persistence-сервиса (`PlaylistPersistenceService`, `HistoryPersistenceService`, `DislikesPersistenceService`) — копипаста (дебаунс 500ms, `save`/`saveNow`/`flush`/`load`/`clear`). Кандидат на обобщение через `createDebouncedPersistence<T>`.
-      Код: `src/services/persistence/`.
-      Docs: `docs/services.md` (Persistence).
-- [ ] [CUEI-0034] Нормализация `pluginId` и `sources` при restore. Инвариант `pluginId === pluginIdFromSource(sources[0].pluginId)` и сортировка `sources` по `priority` обеспечиваются writer'ом (`normalizeSources` в `src/stores/library/writer/tracks.ts`) — но только на путях записи `addTracks`/`updateTrackSources`. `restoreTrack` (`src/services/persistence/restore.ts`) подсовывает persisted-sources **мимо** writer'а: если в persisted `sources` не отсортированы (старая версия) или `pluginId` рассинхронизирован (например, после `removeDownloaded` в предыдущей сессии), инвариант нарушится. Решение: прогонять persisted через существующую `normalizeSources` при restore (функция приватная — экспортировать либо вынести в общий модуль; пересекается с CUEI-0031 по месту жительства helper'ов).
-      Код: `src/services/persistence/restore.ts`, `src/stores/library/writer/tracks.ts`.
       Docs: `docs/data-model.md` (инварианты Track), `docs/services.md` (Persistence).
 
 ### moved (не not-a-bug, для traceability)

@@ -5,6 +5,7 @@ import { computed, defineAsyncComponent, markRaw, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useLibraryStore } from '@/stores/library';
 import { findFolderView } from '@/plugins/extensions';
+import { toastService } from '@/services/ui/ToastService';
 import FolderView from '@/views/FolderView.vue';
 import type { Component } from 'vue';
 
@@ -92,6 +93,7 @@ watch(
 
     // Если библиотека не пуста, но папки нет — её больше не существует.
     if (Object.keys(library.folders).length > 0) {
+      toastService.info('Папка не найдена');
       router.replace({ name: 'home' });
     }
   },

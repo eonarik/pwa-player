@@ -9,23 +9,9 @@ import { useLibraryStore, createLibraryWriter } from './library';
 import { merge, apply, saveCachesForPlugins } from '@/services/library/TrackMerger';
 import type { Track } from '@/types/track';
 import { useUiSettingsStore } from './uiSettings';
+import { isStrictSameTrack } from '@/utils/trackMatch';
 
 const HISTORY_MAX_SIZE = 1000;
-
-/**
- * Проверяет, что у существующего трека artist и title строго совпадают
- * с incoming. В этом случае merge всегда вернёт merged-strict,
- * и можно пропустить merge/apply.
- */
-function isStrictSameTrack(existing: Track, incoming: Track): boolean {
-  const existingArtist = (existing.artist || '').trim().toLowerCase();
-  const incomingArtist = (incoming.artist || '').trim().toLowerCase();
-  if (existingArtist !== incomingArtist) return false;
-
-  const existingTitle = (existing.title || '').trim().toLowerCase();
-  const incomingTitle = (incoming.title || '').trim().toLowerCase();
-  return existingTitle === incomingTitle;
-}
 
 export const useHistoryStore = defineStore('history', () => {
   const history = ref<HistoryCollection>({

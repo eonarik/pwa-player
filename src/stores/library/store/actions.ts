@@ -6,6 +6,7 @@ import type { Album } from '@/types/album';
 import type { FolderRef } from '@/types/folder';
 import type { AlbumId, FolderId, TrackId } from '@/types/ids';
 import { albumService } from '@/services/persistence/AlbumService';
+import { pluginIdFromSource } from '@/plugins/registry';
 import type { LibraryRefs } from './state';
 import { logger } from '@/utils/logger';
 
@@ -47,7 +48,17 @@ export function createLibraryActions(refs: LibraryRefs) {
     try {
       const saved = await get<{ tracks: Record<TrackId, Track>; folders: Record<FolderId, FolderRef> }>(LIBRARY_KEY);
       if (saved) {
-        tracks.value = saved.tracks || {};
+        // CUEI-0034: нормализуем pluginId при restore. Треки из IDB могут содержать
+        // «грязный» track.pluginId с подпапкой (например 'local:Music'), записанный
+        // до введения инварианта pluginId === pluginIdFromSource(sources[0].pluginId).
+        const restoredTracks: Record<TrackId, Track> = {};
+        for (const [id, track] of Object.entries(saved.tracks || {})) {
+          const firstSource = track.sources[0];
+          const canonicalPluginId = firstSource ? pluginIdFromSource(firstSource.pluginId) : track.pluginId;
+          restoredTracks[id as TrackId] =
+            canonicalPluginId === track.pluginId ? track : { ...track, pluginId: canonicalPluginId };
+        }
+        tracks.value = restoredTracks;
 
         const restoredFolders: Record<FolderId, FolderRef> = {};
         for (const [id, folder] of Object.entries(saved.folders || {})) {

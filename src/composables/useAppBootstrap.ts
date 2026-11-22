@@ -8,6 +8,7 @@ import { useUiSettingsStore } from '@/stores/uiSettings';
 import { useLibraryStore } from '@/stores/library';
 import { usePlaylistsStore } from '@/stores/playlists';
 import { metadataService } from '@/services/metadata/MetadataService';
+import { metadataPersistenceService } from '@/services/persistence/MetadataPersistenceService';
 import { downloadSpaceService } from '@/services/download/DownloadSpaceService';
 import { syncService } from '@/services/download/SyncService';
 import { getPlugins, loadPlugin, isPluginActivated } from '@/plugins/registry';
@@ -31,6 +32,7 @@ export function useAppBootstrap() {
       // 1. Быстрый синхронный restore (localStorage / быстрые IDB).
       await uiSettings.load();
       await sortService.load();
+      await metadataPersistenceService.load();
       await metadataService.flush();
       await downloadSpaceService.load();
       await history.restore();
