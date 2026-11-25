@@ -156,8 +156,9 @@ function onRowClick(): void {
     </template>
 
     <template #trailing>
-      <div class="shrink-0 text-fg-subtle">
-        <Icon name="chevron-right" w="w-4" h="w-4" />
+      <div class="flex shrink-0 items-center gap-1">
+        <slot name="actions" />
+        <Icon name="chevron-right" w="w-4" h="w-4" class="text-fg-subtle" />
       </div>
     </template>
   </ListRow>

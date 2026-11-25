@@ -5,6 +5,7 @@ import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import DropdownMenu from '@/components/molecules/DropdownMenu.vue';
 import Icon from '@/components/atoms/Icon.vue';
+import Toggle from '@/components/atoms/Toggle.vue';
 import { getExtensionFolderActions } from '@/plugins/extensions';
 import { toastService } from '@/services/ui/ToastService';
 import { urlPathToSegments } from '@/utils/urlPath';
@@ -41,6 +42,9 @@ const visibleFolderActions = computed<PluginFolderAction[]>(() => {
   });
 });
 
+const toggleActions = computed(() => visibleFolderActions.value.filter((a) => a.render === 'toggle'));
+const buttonActions = computed(() => visibleFolderActions.value.filter((a) => !a.render || a.render === 'button'));
+
 const hasPlaylistAction = computed(() => props.currentTracks.length > 0);
 
 const {
@@ -69,6 +73,7 @@ async function runFolderAction(action: PluginFolderAction): Promise<void> {
     const result = await action.run({
       folder: props.folder,
       showToast: (msg, type) => toastService.show(msg, type ?? 'info'),
+      isEditMode: false,
     });
     if (result.kind === 'navigate') {
       router.push({
@@ -95,56 +100,69 @@ function onDownloadClick(): void {
 </script>
 
 <template>
-  <DropdownMenu :width="240" align="right">
-    <template #trigger="{ toggle, setTriggerRef }">
-      <div :ref="setTriggerRef">
-        <IconButton icon="dots" label="Действия" data-testid="folder-actions-trigger" @click="toggle" />
-      </div>
-    </template>
+  <div class="flex shrink-0 items-center gap-2">
+    <!-- Inline toggle actions (edit-mode, etc.) -->
+    <Toggle
+      v-for="action in toggleActions"
+      :key="action.id"
+      :model-value="action.isActive?.value ?? false"
+      :data-testid="`folder-toggle-${action.id}`"
+      :title="action.tooltip ?? action.label"
+      @update:model-value="(v: boolean) => { if (action.onToggle) action.onToggle(v); }"
+    />
 
-    <template #default="{ close }">
-      <button
-        v-for="action in visibleFolderActions"
-        :key="action.id"
-        type="button"
-        class="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-fg leading-tight transition hover:bg-hover-bg disabled:opacity-50 disabled:cursor-not-allowed"
-        :title="action.tooltip ?? action.label"
-        :disabled="runningActionId !== null"
-        :data-testid="`folder-action-${action.id}`"
-        @click="
-          () => {
-            close();
-            void runFolderAction(action);
-          }
-        "
-      >
-        <Icon v-if="action.icon" :name="action.icon" w="w-4" h="h-4" class="shrink-0 text-fg-muted" />
-        <span class="flex flex-col gap-1">
-          <span class="truncate">{{ action.label }}</span>
-          <template v-if="action.tooltip">
-            <span class="text-fg-subtle text-xs">{{ action.tooltip }}</span>
-          </template>
-        </span>
-      </button>
+    <DropdownMenu :width="240" align="right">
+      <template #trigger="{ toggle, setTriggerRef }">
+        <div :ref="setTriggerRef">
+          <IconButton icon="dots" label="Действия" data-testid="folder-actions-trigger" @click="toggle" />
+        </div>
+      </template>
 
-      <Divider v-if="visibleFolderActions.length > 0 && (hasPlaylistAction || hasDownloadable)" />
+      <template #default="{ close }">
+        <!-- Button actions -->
+        <button
+          v-for="action in buttonActions"
+          :key="action.id"
+          type="button"
+          class="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-fg leading-tight transition hover:bg-hover-bg disabled:opacity-50 disabled:cursor-not-allowed"
+          :title="action.tooltip ?? action.label"
+          :disabled="runningActionId !== null"
+          :data-testid="`folder-action-${action.id}`"
+          @click="
+            () => {
+              close();
+              void runFolderAction(action);
+            }
+          "
+        >
+          <Icon v-if="action.icon" :name="action.icon" w="w-4" h="h-4" class="shrink-0 text-fg-muted" />
+          <span class="flex flex-col gap-1">
+            <span class="truncate">{{ action.label }}</span>
+            <template v-if="action.tooltip">
+              <span class="text-fg-subtle text-xs">{{ action.tooltip }}</span>
+            </template>
+          </span>
+        </button>
 
-      <div v-if="hasPlaylistAction">
-        <PlaylistSubmenu :tracks="currentTracks" in-dropdown test-id-prefix="folder-playlist" @close="close" />
-      </div>
+        <Divider v-if="buttonActions.length > 0 && (hasPlaylistAction || hasDownloadable)" />
 
-      <button
-        v-if="hasDownloadable"
-        type="button"
-        class="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-fg transition hover:bg-hover-bg disabled:opacity-50 disabled:cursor-not-allowed"
-        :disabled="pendingCount === 0 && !isDownloading"
-        data-testid="folder-action-download-all"
-        @click="onDownloadClick"
-      >
-        <Icon v-if="pendingCount === 0 && !isDownloading" name="check" w="w-4" h="h-4" class="shrink-0 text-fg-muted" />
-        <Icon v-else name="download" w="w-4" h="h-4" class="shrink-0 text-fg-muted" />
-        <span class="truncate">{{ downloadLabel }}</span>
-      </button>
-    </template>
-  </DropdownMenu>
+        <div v-if="hasPlaylistAction">
+          <PlaylistSubmenu :tracks="currentTracks" in-dropdown test-id-prefix="folder-playlist" @close="close" />
+        </div>
+
+        <button
+          v-if="hasDownloadable"
+          type="button"
+          class="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-fg transition hover:bg-hover-bg disabled:opacity-50 disabled:cursor-not-allowed"
+          :disabled="pendingCount === 0 && !isDownloading"
+          data-testid="folder-action-download-all"
+          @click="onDownloadClick"
+        >
+          <Icon v-if="pendingCount === 0 && !isDownloading" name="check" w="w-4" h="h-4" class="shrink-0 text-fg-muted" />
+          <Icon v-else name="download" w="w-4" h="h-4" class="shrink-0 text-fg-muted" />
+          <span class="truncate">{{ downloadLabel }}</span>
+        </button>
+      </template>
+    </DropdownMenu>
+  </div>
 </template>

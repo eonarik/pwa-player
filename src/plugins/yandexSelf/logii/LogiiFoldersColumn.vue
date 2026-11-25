@@ -10,7 +10,7 @@ import { modalService } from '@/services/ui/ModalService';
 import { toastService } from '@/services/ui/ToastService';
 import { urlPathToSegments } from '@/utils/urlPath';
 import { useYandexSelfWrites } from './useYandexSelfWrites';
-import CreateFolderModal from './CreateFolderModal.vue';
+import CreateFolderModal from '../../shared/CreateFolderModal.vue';
 import CreateTopsModal, { type CreateTopsResult } from './CreateTopsModal.vue';
 import { yandexSelfService } from '../YandexSelfService';
 import { loadPlugin } from '@/plugins/registry';

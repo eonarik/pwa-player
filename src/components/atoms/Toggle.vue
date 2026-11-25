@@ -26,7 +26,7 @@ const emit = defineEmits<{
   >
     <span
       class="pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform"
-      :class="modelValue ? 'translate-x-4' : 'translate-x-0.5'"
+      :class="modelValue ? 'translate-x-4.5' : 'translate-x-0.5'"
     />
   </button>
 </template>

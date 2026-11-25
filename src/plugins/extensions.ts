@@ -7,6 +7,7 @@ import type {
   PluginCollectionAction,
   PluginFolderView,
   PluginFolderAction,
+  PluginTrackAction,
 } from './types';
 import type { RouteRecordRaw } from 'vue-router';
 import type { PluginSettingsSchema } from './settingsTypes';
@@ -21,6 +22,7 @@ interface LoadedExtension {
   collectionActions: PluginCollectionAction[];
   folderViews: PluginFolderView[];
   folderActions: PluginFolderAction[];
+  trackActions: PluginTrackAction[];
 }
 
 let extensions: LoadedExtension[] = [];
@@ -38,6 +40,7 @@ export async function loadExtensions(): Promise<void> {
       collectionActions?: PluginCollectionAction[];
       folderViews?: PluginFolderView[];
       folderActions?: PluginFolderAction[];
+      trackActions?: PluginTrackAction[];
     } | null = null;
 
     if (manifest.extension) {
@@ -61,6 +64,7 @@ export async function loadExtensions(): Promise<void> {
         collectionActions: ext?.collectionActions ?? [],
         folderViews: ext?.folderViews ?? [],
         folderActions: ext?.folderActions ?? [],
+        trackActions: ext?.trackActions ?? [],
       });
     }
   }
@@ -84,6 +88,10 @@ export function getExtensionFolderViews(): PluginFolderView[] {
 
 export function getExtensionFolderActions(): PluginFolderAction[] {
   return extensions.flatMap((e) => e.folderActions);
+}
+
+export function getExtensionTrackActions(): PluginTrackAction[] {
+  return extensions.flatMap((e) => e.trackActions);
 }
 
 export function findFolderView(pluginId: string, urlPath: string): PluginFolderView | null {

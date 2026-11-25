@@ -68,7 +68,8 @@
 │       ├── 21-logii-stream-search.spec.ts
 │       ├── 22-logii-tops.spec.ts
 │       ├── 23-logii-upload-track.spec.ts
-│       └── 24-logii-gallery.spec.ts
+│       ├── 24-logii-gallery.spec.ts
+│       └── 25-disk-crud.spec.ts
 ├── scripts
 │   └── generate-docs-manifest.ts
 ├── server
@@ -224,6 +225,7 @@
 │   │   │   ├── FileLocationFilter.vue
 │   │   │   ├── FolderActionsMenu.vue
 │   │   │   ├── FolderBreadcrumbs.vue
+│   │   │   ├── FolderListItemActions.vue
 │   │   │   ├── FolderListItem.vue
 │   │   │   ├── FolderList.vue
 │   │   │   ├── FolderSettingsMenu.vue
@@ -403,6 +405,17 @@
 │   │   │   ├── RadioSavedList.vue
 │   │   │   ├── RadioService.ts
 │   │   │   └── RadioView.vue
+│   │   ├── shared
+│   │   │   ├── CreateFolderModal.vue
+│   │   │   ├── FolderMovePicker.vue
+│   │   │   ├── movePicker.model.spec.ts
+│   │   │   ├── movePicker.model.ts
+│   │   │   ├── MovePickerNode.vue
+│   │   │   ├── useEditMode.spec.ts
+│   │   │   ├── useEditMode.ts
+│   │   │   ├── useMovePicker.ts
+│   │   │   ├── useWriteOperations.spec.ts
+│   │   │   └── useWriteOperations.ts
 │   │   ├── __tests__
 │   │   │   └── candidateFileName.spec.ts
 │   │   ├── yandexDisk
@@ -411,6 +424,8 @@
 │   │   │   ├── constants.ts
 │   │   │   ├── createPlugin.ts
 │   │   │   ├── download.ts
+│   │   │   ├── extension.spec.ts
+│   │   │   ├── extension.ts
 │   │   │   ├── index.ts
 │   │   │   ├── load.ts
 │   │   │   ├── localMatches.ts
@@ -428,6 +443,7 @@
 │   │   │   └── YandexDiskService.ts
 │   │   ├── yandexSelf
 │   │   │   ├── logii
+│   │   │   ├── extension.spec.ts
 │   │   │   ├── extension.ts
 │   │   │   ├── index.ts
 │   │   │   ├── manifest.ts
@@ -698,4 +714,4 @@
 ├── vitest.config.ts
 └── vitest.setup.ts
 
-99 directories, 600 files
+100 directories, 615 files

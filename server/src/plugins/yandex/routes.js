@@ -9,8 +9,11 @@ import {
   yandexResourceMeta,
   yandexDownloadText,
   yandexUploadText,
+  yandexCreateFolder,
+  yandexDeleteResource,
+  yandexMoveResource,
 } from '../../shared/yandexApi.js';
-import { resolveDiskPath } from './service.js';
+import { resolveDiskPath, toClientPath } from './service.js';
 import { isAudioFile } from '../../shared/audio.js';
 
 export const yandexRoutes = Router();
@@ -173,6 +176,84 @@ yandexRoutes.put('/text', async (req, res, next) => {
     const meta = await yandexResourceMeta(req.user.accessToken, path);
     res.json({ ok: true, modified: meta.modified ?? null });
   } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * POST /folder  body: { path: parentClientPath, name }
+ * Создаёт папку внутри app:/<path>/<name>.
+ */
+yandexRoutes.post('/folder', async (req, res, next) => {
+  const { path: rawPath = '/', name } = req.body || {};
+  if (!name || typeof name !== 'string') {
+    res.status(400).json({ error: 'name is required' });
+    return;
+  }
+
+  try {
+    const parentPath = resolveDiskPath(rawPath);
+    const fullPath = `${parentPath}${parentPath.endsWith('/') ? '' : '/'}${name}`;
+    await yandexCreateFolder(req.user.accessToken, fullPath);
+    res.json({ ok: true, path: toClientPath(fullPath) });
+  } catch (err) {
+    if (err.status === 409) {
+      res.status(409).json({ error: 'Папка уже существует' });
+      return;
+    }
+    next(err);
+  }
+});
+
+/**
+ * DELETE /resource?path=...
+ * Удаляет ресурс по клиентскому пути. Яндекс удаляет папки рекурсивно сам.
+ */
+yandexRoutes.delete('/resource', async (req, res, next) => {
+  const clientPath = typeof req.query.path === 'string' ? req.query.path : '';
+  if (!clientPath) {
+    res.status(400).json({ error: 'path is required' });
+    return;
+  }
+
+  try {
+    const path = resolveDiskPath(clientPath);
+    await yandexDeleteResource(req.user.accessToken, path);
+    res.json({ ok: true });
+  } catch (err) {
+    if (err.status === 404) {
+      res.status(404).json({ error: 'Ресурс не найден' });
+      return;
+    }
+    next(err);
+  }
+});
+
+/**
+ * POST /move  body: { fromPath, toPath } (оба — клиентские пути)
+ * Переименовывает/перемещает ресурс.
+ */
+yandexRoutes.post('/move', async (req, res, next) => {
+  const { fromPath: rawFrom, toPath: rawTo } = req.body || {};
+  if (!rawFrom || !rawTo) {
+    res.status(400).json({ error: 'fromPath and toPath are required' });
+    return;
+  }
+
+  try {
+    const fromPath = resolveDiskPath(rawFrom);
+    const toPath = resolveDiskPath(rawTo);
+    await yandexMoveResource(req.user.accessToken, fromPath, toPath);
+    res.json({ ok: true, fromPath: toClientPath(fromPath), toPath: toClientPath(toPath) });
+  } catch (err) {
+    if (err.status === 409) {
+      res.status(409).json({ error: 'Ресурс с таким именем уже существует' });
+      return;
+    }
+    if (err.status === 404) {
+      res.status(404).json({ error: 'Ресурс не найден' });
+      return;
+    }
     next(err);
   }
 });

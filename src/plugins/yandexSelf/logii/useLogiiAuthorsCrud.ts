@@ -3,7 +3,7 @@
 import { modalService } from '@/services/ui/ModalService';
 import { toastService } from '@/services/ui/ToastService';
 import { urlPathToSegments } from '@/utils/urlPath';
-import CreateFolderModal from './CreateFolderModal.vue';
+import CreateFolderModal from '../../shared/CreateFolderModal.vue';
 import { yandexSelfService } from '../YandexSelfService';
 import { loadPlugin } from '@/plugins/registry';
 import { createPluginContext } from '@/plugins/context';

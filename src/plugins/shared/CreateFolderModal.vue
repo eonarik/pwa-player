@@ -1,4 +1,4 @@
-<!-- src/plugins/yandexSelf/logii/CreateFolderModal.vue -->
+<!-- src/plugins/shared/CreateFolderModal.vue -->
 
 <script setup lang="ts">
 import { ref, computed, nextTick, onMounted } from 'vue';

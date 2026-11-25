@@ -4,17 +4,22 @@
 import { computed } from 'vue';
 import { usePlaylistsStore } from '@/stores/playlists';
 import { toPlaylistId } from '@/types/ids';
+import { getExtensionTrackActions } from '@/plugins/extensions';
 import type { Track } from '@/types/track';
+import type { PluginTrackAction } from '@/plugins/types';
 import TrackReactionButtons from '../ui/TrackReactionButtons.vue';
 import DropdownMenu from '@/components/molecules/DropdownMenu.vue';
 import IconButton from '@/components/atoms/IconButton.vue';
 import PlaylistSubmenu from './PlaylistSubmenu.vue';
 import Divider from '../atoms/Divider.vue';
+import Icon from '../atoms/Icon.vue';
 import TrackMetadataMenu from './TrackMetadataMenu.vue';
 import TrackDownloadItem from './TrackDownloadItem.vue';
 import { useTrackCapabilities } from '@/composables/useTrackCapabilities';
 import { useTrackMetadataActions } from '@/composables/useTrackMetadataActions';
 import { useTrackDownloadAction } from '@/composables/useTrackDownloadAction';
+import { toastService } from '@/services/ui/ToastService';
+import { logger } from '@/utils/logger';
 
 const props = defineProps<{
   track: Track;
@@ -58,6 +63,29 @@ function removeFromQueue(close: () => void): void {
   if (props.queueIndex === undefined) return;
   emit('removed-from-queue');
   close();
+}
+
+const visibleTrackActions = computed<PluginTrackAction[]>(() => {
+  return getExtensionTrackActions().filter((a) => {
+    try {
+      return a.shouldShow(props.track);
+    } catch (err) {
+      logger.warn('[TrackActions] trackAction.shouldShow failed', err);
+      return false;
+    }
+  });
+});
+
+async function runTrackAction(action: PluginTrackAction): Promise<void> {
+  try {
+    await action.run({
+      track: props.track,
+      showToast: (msg, type) => toastService.show(msg, type ?? 'info'),
+    });
+  } catch (err) {
+    logger.error(`[TrackActions] trackAction "${action.id}" failed`, err);
+    toastService.error(err instanceof Error ? err.message : 'Не удалось выполнить действие');
+  }
 }
 </script>
 
@@ -119,6 +147,28 @@ function removeFromQueue(close: () => void): void {
           :label="downloadLabel"
           @click="onDownload(close)"
         />
+
+        <!-- Extension track actions -->
+        <template v-if="visibleTrackActions.length > 0">
+          <Divider />
+          <button
+            v-for="action in visibleTrackActions"
+            :key="action.id"
+            type="button"
+            class="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-fg leading-tight transition hover:bg-hover-bg"
+            :title="action.tooltip ?? action.label"
+            :data-testid="`track-action-${action.id}`"
+            @click="
+              () => {
+                close();
+                void runTrackAction(action);
+              }
+            "
+          >
+            <Icon v-if="action.icon" :name="action.icon" w="w-4" h="h-4" class="shrink-0 text-fg-muted" />
+            <span class="truncate">{{ action.label }}</span>
+          </button>
+        </template>
       </template>
     </DropdownMenu>
   </div>

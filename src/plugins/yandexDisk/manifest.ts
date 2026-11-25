@@ -17,6 +17,7 @@ export const manifest: PluginManifest = {
     localStorageKeys: ['yandex-connected', 'yandex-disconnected'],
   },
   entry: () => import('./index'),
+  extension: () => import('./extension'),
   options: {
     emptyStateMessage:
       'Музыка хранится в папке **«Приложения / CUEI media player»** на вашем Яндекс.Диске.\n' +

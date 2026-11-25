@@ -55,6 +55,12 @@ export interface IYandexService {
   buildDownloadUrl(path: string): string;
   readTextFile(remotePath: string): Promise<YandexTextResponse | null>;
   writeTextFile(remotePath: string, content: string): Promise<YandexWriteResponse>;
+  /** Создаёт папку `name` внутри `parentPath`. */
+  createFolder?(parentPath: string, name: string): Promise<{ ok: true; path: string }>;
+  /** Удаляет ресурс (файл или папку) по пути. */
+  removeResource?(path: string): Promise<{ ok: true }>;
+  /** Переименовывает/перемещает ресурс. */
+  moveResource?(fromPath: string, toPath: string): Promise<{ ok: true }>;
 }
 
 export interface PersistedYandexFolder {

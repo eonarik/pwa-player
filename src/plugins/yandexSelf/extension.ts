@@ -5,7 +5,7 @@ import { modalService } from '@/services/ui/ModalService';
 import { loadPlugin } from '../registry';
 import { createPluginContext } from '../context';
 import { yandexSelfService } from './YandexSelfService';
-import CreateFolderModal from './logii/CreateFolderModal.vue';
+import CreateFolderModal from '../shared/CreateFolderModal.vue';
 
 export default {
   folderViews: [
@@ -22,7 +22,12 @@ export default {
       id: 'create-season',
       label: 'Добавить сезон',
       tooltip: 'Создать сезон Логий в текущей папке',
-      shouldShow: (folder) => folder.pluginId === 'yandex-self',
+      shouldShow: (folder) => {
+        if (folder.pluginId !== 'yandex-self') return false;
+        // Только корневая папка плагина — там создаются сезоны.
+        // На авторах, сезонах и подпапках меню «Действия» не показываем.
+        return folder.parentId === null;
+      },
       run: async ({ folder, showToast }) => {
         const created = await modalService.show<string | null>({
           title: 'Новый сезон',

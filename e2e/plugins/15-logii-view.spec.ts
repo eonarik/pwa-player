@@ -166,8 +166,12 @@ test.describe('Logii: read-only (сезон и трек)', () => {
     await expect(seasonRow).toBeVisible();
     await expect(seasonRow).not.toContainText('logii.');
 
+    // На карточках папок плагина Логий меню «Действия» быть не должно (регрессия: create-season больше не на подпапках).
+    await expect(seasonRow.locator('[data-testid^="folder-list-actions-"]')).toHaveCount(0);
+
     const usualFolder = page.locator('[data-testid^="folder-row-"]').filter({ hasText: 'Обычная папка' });
     await expect(usualFolder).toBeVisible();
+    await expect(usualFolder.locator('[data-testid^="folder-list-actions-"]')).toHaveCount(0);
 
     await seasonRow.click();
     await expect(page).toHaveURL(/\/folder\/yandex-self\/logii\.2024-11-08$/);

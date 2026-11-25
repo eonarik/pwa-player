@@ -173,6 +173,72 @@ export class YandexDiskService implements AuthProvider {
     return (await res.json()) as WriteTextFileResponse;
   }
 
+  // --- Write API (0.18.0) ---------------------------------------------
+
+  /**
+   * Создаёт папку `name` внутри `parentPath`.
+   * 400 — нет name, 409 — уже существует.
+   * Возвращает { ok, path } (полный путь на Диске).
+   */
+  async createFolder(parentPath: string, name: string): Promise<{ ok: true; path: string }> {
+    const res = await apiClient.fetch(`${PROXY_URL}/api/disk/folder`, {
+      auth: this.id,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path: parentPath || '/', name }),
+    });
+
+    if (!res.ok) {
+      const error = (await res.json().catch(() => ({ error: 'Unknown error' }))) as {
+        error?: string;
+      };
+      throw new Error(error.error || 'Не удалось создать папку');
+    }
+    return res.json() as Promise<{ ok: true; path: string }>;
+  }
+
+  /**
+   * Удаляет ресурс (файл или папку). Яндекс удаляет папки рекурсивно.
+   * 404 — не найден, 403 — доступ запрещён.
+   */
+  async removeResource(path: string): Promise<{ ok: true }> {
+    const params = new URLSearchParams({ path });
+
+    const res = await apiClient.fetch(`${PROXY_URL}/api/disk/resource?${params.toString()}`, {
+      auth: this.id,
+      method: 'DELETE',
+    });
+
+    if (!res.ok) {
+      const error = (await res.json().catch(() => ({ error: 'Unknown error' }))) as {
+        error?: string;
+      };
+      throw new Error(error.error || 'Не удалось удалить');
+    }
+    return res.json() as Promise<{ ok: true }>;
+  }
+
+  /**
+   * Переименовывает/перемещает ресурс.
+   * 404 — не найден, 409 — цель уже существует, 403 — доступ запрещён.
+   */
+  async moveResource(fromPath: string, toPath: string): Promise<{ ok: true }> {
+    const res = await apiClient.fetch(`${PROXY_URL}/api/disk/move`, {
+      auth: this.id,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fromPath, toPath }),
+    });
+
+    if (!res.ok) {
+      const error = (await res.json().catch(() => ({ error: 'Unknown error' }))) as {
+        error?: string;
+      };
+      throw new Error(error.error || 'Не удалось переместить');
+    }
+    return res.json() as Promise<{ ok: true }>;
+  }
+
   async checkSession(): Promise<'ok' | 'expired' | 'unavailable'> {
     try {
       const res = await apiClient.fetch(`${PROXY_URL}/api/auth/me`, {

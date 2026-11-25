@@ -55,6 +55,8 @@ export interface PluginExtension {
   folderViews?: PluginFolderView[];
   /** Кастомные действия в шапке папки. */
   folderActions?: PluginFolderAction[];
+  /** Действия над треками (rename, delete, move из плагина). */
+  trackActions?: PluginTrackAction[];
 }
 
 export interface PluginManifestOptions {
@@ -295,15 +297,40 @@ export interface PluginFolderAction {
   label: string;
   icon?: IconName;
   tooltip?: string;
+  /** Рендерить как toggle-переключатель вместо кнопки. */
+  render?: 'button' | 'toggle';
+  /** Реактивное состояние toggle (для render === 'toggle'). */
+  isActive?: import('vue').Ref<boolean>;
+  /** Обработчик переключения toggle. */
+  onToggle?: (value: boolean) => void;
   /** Показывать ли действие для этой папки. */
   shouldShow: (folder: FolderRef) => boolean;
   /** Выполнить действие. Возвращает навигацию (или noop). */
   run: (ctx: FolderActionContext) => Promise<FolderActionResult>;
 }
 
+/** Действие над треком в списке (rename/delete/move из плагина). */
+export interface PluginTrackAction {
+  id: string;
+  label: string;
+  icon?: IconName;
+  tooltip?: string;
+  /** Определяет, показывать ли действие для этого трека. */
+  shouldShow: (track: Track) => boolean;
+  /** Вызывается при клике на пункт меню в TrackActions. */
+  run: (ctx: TrackActionContext) => Promise<void>;
+}
+
+export interface TrackActionContext {
+  track: Track;
+  showToast: (message: string, type?: 'info' | 'success' | 'error') => void;
+}
+
 export interface FolderActionContext {
   folder: FolderRef;
   showToast: (message: string, type?: 'info' | 'success' | 'error') => void;
+  /** Текущее состояние edit-mode плагина. */
+  isEditMode: boolean;
 }
 
 export type FolderActionResult = { kind: 'noop' } | { kind: 'navigate'; pluginId: string; urlPath: string };

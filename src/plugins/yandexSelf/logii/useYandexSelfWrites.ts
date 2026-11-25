@@ -6,6 +6,7 @@ import { createPluginContext } from '@/plugins/context';
 import { yandexSelfService } from '../YandexSelfService';
 import { markPendingDelete, markPendingMove } from './composables/useLogiiChanges';
 import { toastService } from '@/services/ui/ToastService';
+import { useEditMode as useSharedEditMode } from '../../shared/useEditMode';
 import type { FolderId } from '@/types/ids';
 import { logger } from '@/utils/logger';
 
@@ -125,3 +126,6 @@ export function useYandexSelfWrites() {
 
   return { isWriting, createSeason, renameFolder, removeResource };
 }
+
+/** Re-export общего edit-mode composable — Логи могут использовать его напрямую. */
+export const useEditMode = (): ReturnType<typeof useSharedEditMode> => useSharedEditMode('logii:editMode');

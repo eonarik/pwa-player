@@ -11,6 +11,7 @@ import { loadPlugin, pluginIdFromSource } from '@/plugins/registry';
 import { createPluginContext } from '@/plugins/context';
 import { toastService } from '@/services/ui/ToastService';
 import FolderListItem from './FolderListItem.vue';
+import FolderListItemActions from './FolderListItemActions.vue';
 import type { FolderRef } from '@/types/folder';
 import { logger } from '@/utils/logger';
 
@@ -81,6 +82,10 @@ function playFolder(folder: FolderRef): void {
       @open="openFolder"
       @play="playFolder"
       @retry="retryFolder"
-    />
+    >
+      <template #actions>
+        <FolderListItemActions :folder="folder" />
+      </template>
+    </FolderListItem>
   </div>
 </template>
