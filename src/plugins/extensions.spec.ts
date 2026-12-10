@@ -9,6 +9,7 @@ import {
   getAllSettingsSchemas,
   getExtensionRoutes,
   getExtensionMenuItems,
+  findHomeCard,
   clearExtensions,
 } from './extensions';
 import type { PluginManifest } from './types';
@@ -118,8 +119,34 @@ describe('extensions', () => {
     expect(getExtensionMenuItems()).toHaveLength(1);
     expect(getExtensionRoutes()).toHaveLength(1);
 
-    // ДОБАВЛЕН await
     const settings = await getAllSettingsSchemas();
     expect(settings).toHaveLength(0);
+  });
+
+  it('findHomeCard возвращает загрузчик для плагина с homeCard', async () => {
+    const loader = vi.fn(async () => ({ default: {} as Component }));
+    plugins.push(
+      makeManifest({
+        id: 'carded',
+        getSettings: async () => schema,
+        extension: async () => ({
+          default: { homeCard: loader },
+        }),
+      }),
+    );
+
+    await loadExtensions();
+
+    expect(findHomeCard('carded')).toBe(loader);
+  });
+
+  it('findHomeCard возвращает null для плагина без extension', async () => {
+    plugins.push(
+      makeManifest({ id: 'plain', getSettings: async () => schema }),
+    );
+
+    await loadExtensions();
+
+    expect(findHomeCard('plain')).toBeNull();
   });
 });

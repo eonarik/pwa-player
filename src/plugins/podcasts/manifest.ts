@@ -15,6 +15,7 @@ export const manifest: PluginManifest = {
   contentKind: 'linear',
   customRoute: 'podcasts',
   order: 20,
+  sourcePriority: 30,
   entry: () => import('./index'),
   extension: () => import('./extension'),
   hasCustomData: async () => (await getSubscriptions()).length > 0,

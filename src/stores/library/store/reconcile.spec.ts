@@ -110,7 +110,7 @@ describe('reconcileFolderTrackIds', () => {
     expect(library.getFolder(folder.id)?.trackIds).not.toContain(track.id);
   });
 
-  it('удаляет source с несуществующим folderId', () => {
+  it('не удаляет local-source с битым folderId (файл играбелен по handle)', () => {
     const library = useLibraryStore();
     const fakeFolderId = newFolderId(); // нет в folders
 
@@ -126,6 +126,18 @@ describe('reconcileFolderTrackIds', () => {
         },
       ],
     });
+    library.tracks[track.id] = track;
+
+    library.reconcileFolderTrackIds();
+
+    expect(library.getTrack(track.id)?.sources).toHaveLength(1);
+  });
+
+  it('удаляет cloud-source с битым folderId (не играбелен без папки)', () => {
+    const library = useLibraryStore();
+    const fakeFolderId = newFolderId(); // нет в folders
+
+    const track = makeTrack({ sources: [cloudSource(fakeFolderId)] });
     library.tracks[track.id] = track;
 
     library.reconcileFolderTrackIds();

@@ -252,6 +252,13 @@ export function createYandexPlugin({ id, name, icon, service, fileExcludeKinds }
     writeTextFile: textMethods.writeTextFile,
     buildFileUrl: textMethods.buildFileUrl,
 
+    async uploadFile(_context, parentPath, fileName, blob, options) {
+      if (!service.uploadFile) {
+        throw new Error(`[${id}] не поддерживает загрузку файлов`);
+      }
+      return service.uploadFile(parentPath, fileName, blob, options);
+    },
+
     isScanning(): boolean {
       return scanQueue?.isRunning.value ?? false;
     },

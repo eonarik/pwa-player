@@ -101,9 +101,10 @@ test.describe('Core: Отключение локального плагина', 
       })
       .toBe(2);
 
-    // Отключаем local
-    await page.goto('/');
-    await localCard.getByTestId('plugin-disconnect').click();
+    // Отключаем local через настройки плагина.
+    await page.goto('/settings#plugins', { waitUntil: 'domcontentloaded' });
+    await page.once('dialog', (dialog) => dialog.accept());
+    await page.getByTestId('settings-action-disconnect').click();
 
     // Очередь очищена
     await expect
@@ -157,9 +158,10 @@ test.describe('Core: Отключение локального плагина', 
       timeout: 5000,
     });
 
-    // Отключаем local
-    await page.goto('/');
-    await localCard.getByTestId('plugin-disconnect').click();
+    // Отключаем local через настройки плагина.
+    await page.goto('/settings#plugins', { waitUntil: 'domcontentloaded' });
+    await page.once('dialog', (dialog) => dialog.accept());
+    await page.getByTestId('settings-action-disconnect').click();
 
     // A. Store: плеер остановлен (queue пуст, currentIndex = -1)
     await expect
@@ -207,10 +209,10 @@ test.describe('Core: Отключение локального плагина', 
       timeout: 5000,
     });
 
-    // Возвращаемся на главную и отключаем локальный плагин
-    await page.goto('/');
-    await expect(localCard).toBeVisible();
-    await localCard.getByTestId('plugin-disconnect').click();
+    // Отключаем локальный плагин через настройки.
+    await page.goto('/settings#plugins', { waitUntil: 'domcontentloaded' });
+    await page.once('dialog', (dialog) => dialog.accept());
+    await page.getByTestId('settings-action-disconnect').click();
 
     // Ждем, пока player:state обновится (очистится)
     await expect

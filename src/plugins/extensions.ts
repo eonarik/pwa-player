@@ -8,6 +8,7 @@ import type {
   PluginFolderView,
   PluginFolderAction,
   PluginTrackAction,
+  PluginHomeCardLoader,
 } from './types';
 import type { RouteRecordRaw } from 'vue-router';
 import type { PluginSettingsSchema } from './settingsTypes';
@@ -23,6 +24,7 @@ interface LoadedExtension {
   folderViews: PluginFolderView[];
   folderActions: PluginFolderAction[];
   trackActions: PluginTrackAction[];
+  homeCard: PluginHomeCardLoader | null;
 }
 
 let extensions: LoadedExtension[] = [];
@@ -41,6 +43,7 @@ export async function loadExtensions(): Promise<void> {
       folderViews?: PluginFolderView[];
       folderActions?: PluginFolderAction[];
       trackActions?: PluginTrackAction[];
+      homeCard?: PluginHomeCardLoader;
     } | null = null;
 
     if (manifest.extension) {
@@ -65,6 +68,7 @@ export async function loadExtensions(): Promise<void> {
         folderViews: ext?.folderViews ?? [],
         folderActions: ext?.folderActions ?? [],
         trackActions: ext?.trackActions ?? [],
+        homeCard: ext?.homeCard ?? null,
       });
     }
   }
@@ -102,6 +106,12 @@ export function findFolderView(pluginId: string, urlPath: string): PluginFolderV
     }
   }
   return null;
+}
+
+/** Кастомная home-карточка плагина (или null, если плагин использует стандартную). */
+export function findHomeCard(pluginId: string): PluginHomeCardLoader | null {
+  const ext = extensions.find((e) => e.pluginId === pluginId);
+  return ext?.homeCard ?? null;
 }
 
 export interface PluginSettingsEntry {

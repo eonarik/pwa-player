@@ -12,14 +12,27 @@ const ARTIST = 'The Hatters';
 const TITLE = 'Танцы';
 // ==========================================
 
-const USER_TOKEN = process.env.ZVUK_TOKEN;
-async function test() {
-  if (!USER_TOKEN) {
-    console.error('❌ ОШИБКА: ZVUK_TOKEN не найден в .env');
-    return;
+async function getToken() {
+  // Приоритет — токен из .env
+  if (process.env.ZVUK_TOKEN) {
+    return process.env.ZVUK_TOKEN;
   }
+
+  // Запасной вариант — анонимный токен
+  console.log('ZVUK_TOKEN не найден, получение анонимного токена...');
   try {
-    const api = new ZvukAPI(USER_TOKEN);
+    const anonymousToken = await ZvukAPI.getAnonymousToken();
+    return anonymousToken;
+  } catch (e) {
+    console.error('Не удалось получить анонимный токен:', e.message);
+    throw e;
+  }
+}
+
+async function test() {
+  try {
+    const token = await getToken();
+    const api = new ZvukAPI(token);
 
     // 1. Проверяем, как отработали алиасы
     const artistVariants = getArtistSearchVariants(ARTIST);

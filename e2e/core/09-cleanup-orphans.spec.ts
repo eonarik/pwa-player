@@ -126,10 +126,10 @@ test.describe('Orphan cleanup + reconcileFolderTrackIds', () => {
       )
       .toMatchObject({ tracks: 2 });
 
-    // Отключаем local
-    await page.goto('/');
-    const localCard = page.locator('[data-plugin-id="local"]');
-    await localCard.getByTestId('plugin-disconnect').click();
+    // Отключаем local через настройки плагина.
+    await page.goto('/settings#plugins', { waitUntil: 'domcontentloaded' });
+    await page.once('dialog', (dialog) => dialog.accept());
+    await page.getByTestId('settings-action-disconnect').click();
 
     // После disconnect: removeBySource → sources = [], затем reconcileFolderTrackIds
     // → folder.trackIds очищаются (у треков нет source с folderId).

@@ -17,6 +17,29 @@ export interface OpenPluginOptions {
   localOnly?: boolean;
 }
 
+/**
+ * Отключение плагина без UI-обвязки: plugin.disconnect + очистка плеера.
+ * Используется и карточками на главной, и действиями в настройках плагина.
+ */
+export async function disconnectPluginById(pluginId: string): Promise<void> {
+  const plugin = await loadPlugin(pluginId);
+  await plugin.disconnect(createPluginContext(pluginId));
+
+  // Останавливаем плеер, если текущий трек был из этого плагина.
+  const player = usePlayerStore();
+  const currentPluginId = player.currentTrack?.sources[0]?.pluginId;
+  const wasCurrentFromPlugin =
+    currentPluginId !== undefined && pluginIdFromSource(currentPluginId) === pluginId;
+
+  player.removeTracksByPlugin(pluginId);
+
+  // Если текущий трек затронут (или очередь опустела) — освобождаем File/objectURL
+  // в AudioService. removeTracksByPlugin мог уже вызвать stop(), но гарантируем.
+  if (wasCurrentFromPlugin || player.queue.length === 0) {
+    audioService.releaseCurrent();
+  }
+}
+
 export function usePluginActions({ onReload }: { onReload: () => Promise<void> }) {
   const router = useRouter();
   const library = useLibraryStore();
@@ -31,27 +54,6 @@ export function usePluginActions({ onReload }: { onReload: () => Promise<void> }
     if (manifest.customRoute) {
       router.push({ name: manifest.customRoute });
       return;
-    }
-
-    // Для local-плагина с несколькими корнями — показываем список вместо
-    // молчаливого выбора первой папки.
-    if (manifest.id === 'local') {
-      const roots = Object.values(library.folders).filter(
-        (f) => f.pluginId === 'local' && f.parentId === null,
-      );
-      if (roots.length > 1) {
-        // Показываем первую папку и даём пользователю навигировать через breadcrumbs.
-        // Остальные доступны из корня: из FolderHeader breadcrumbs → «Источники».
-        const root = roots[0]!;
-        router.push({
-          name: 'folder',
-          params: {
-            pluginId: 'local',
-            path: urlPathToSegments(root.urlPath),
-          },
-        });
-        return;
-      }
     }
 
     const plugin = await loadPlugin(manifest.id);
@@ -120,22 +122,7 @@ export function usePluginActions({ onReload }: { onReload: () => Promise<void> }
     if (isLoading.value) return;
     isLoading.value = row.manifest.id;
     try {
-      const plugin = await loadPlugin(row.manifest.id);
-      await plugin.disconnect(createPluginContext(row.manifest.id));
-
-      // Останавливаем плеер, если текущий трек был из этого плагина.
-      const player = usePlayerStore();
-      const currentPluginId = player.currentTrack?.sources[0]?.pluginId;
-      const wasCurrentFromPlugin =
-        currentPluginId !== undefined && pluginIdFromSource(currentPluginId) === row.manifest.id;
-
-      player.removeTracksByPlugin(row.manifest.id);
-
-      // Если текущий трек затронут (или очередь опустела) — освобождаем File/objectURL
-      // в AudioService. removeTracksByPlugin мог уже вызвать stop(), но гарантируем.
-      if (wasCurrentFromPlugin || player.queue.length === 0) {
-        audioService.releaseCurrent();
-      }
+      await disconnectPluginById(row.manifest.id);
     } catch (err) {
       logger.error('[plugin-actions] disconnect failed', err);
       toastService.error(err instanceof Error ? err.message : 'Не удалось отключить источник');

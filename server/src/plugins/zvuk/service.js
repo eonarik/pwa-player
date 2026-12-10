@@ -213,7 +213,7 @@ export async function searchMetadataStrict(artist, title, userToken) {
     }
   }
 
-  if (bestScore < 0.85 || !bestMatch) {
+  if (bestScore < 0.6 || !bestMatch) {
     return null;
   }
 

@@ -35,7 +35,7 @@ const CustomContent = defineComponent({
 
 export const Confirm: Story = {
   play: async () => {
-    modalService.active.value = null;
+    modalService.stack.value = [];
     void modalService.show({
       title: 'Удалить трек?',
       message: 'Это действие нельзя отменить.',
@@ -48,7 +48,7 @@ export const Confirm: Story = {
 
 export const Input: Story = {
   play: async () => {
-    modalService.active.value = null;
+    modalService.stack.value = [];
     void modalService.show({
       title: 'Название плейлиста',
       type: 'input',
@@ -62,7 +62,7 @@ export const Input: Story = {
 
 export const Custom: Story = {
   play: async () => {
-    modalService.active.value = null;
+    modalService.stack.value = [];
     void modalService.show({
       title: 'Custom',
       type: 'custom',

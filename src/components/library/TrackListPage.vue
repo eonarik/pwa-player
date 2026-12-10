@@ -17,6 +17,7 @@ import TrackListHeader from './TrackListHeader.vue';
 import TrackSearchResults from './TrackSearchResults.vue';
 import BatchAddToPlaylistButton from './BatchAddToPlaylistButton.vue';
 import MetadataCandidatesButton from './MetadataCandidatesButton.vue';
+import StreamSearchButton from '@/components/streamSearch/StreamSearchButton.vue';
 import Button from '@/components/atoms/Button.vue';
 import EmptyState from '@/components/molecules/EmptyState.vue';
 import ListContainer from '@/components/molecules/ListContainer.vue';
@@ -33,6 +34,9 @@ const props = withDefaults(
     showFilter?: boolean;
     showPlayAll?: boolean;
     showBatchAdd?: boolean;
+    /** Иконка «Найти в стримингах» в шапке. Выключается, если действие уже есть
+     * в меню «Действия» вызывающего (плейлист), чтобы не дублировать. */
+    showStreamSearch?: boolean;
     preFilter?: (t: Track) => boolean;
     customSelect?: boolean;
     itemKey?: (track: Track, index: number) => string;
@@ -42,6 +46,7 @@ const props = withDefaults(
     showFilter: true,
     showPlayAll: true,
     showBatchAdd: true,
+    showStreamSearch: true,
     customSelect: false,
     itemKey: (track: Track) => track.id,
   },
@@ -133,6 +138,7 @@ async function onRunCollectionAction(action: PluginCollectionAction) {
       @run-action="onRunCollectionAction"
     >
       <template #header-actions>
+        <StreamSearchButton v-if="showStreamSearch" :tracks="filteredTracks" />
         <MetadataCandidatesButton :tracks="filteredTracks" />
         <slot name="header-actions" />
       </template>

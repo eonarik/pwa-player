@@ -4,12 +4,16 @@ import { defineStore } from 'pinia';
 import { ref, watch } from 'vue';
 import {
   defaultProviderOrder,
+  defaultSourcePriorityOrder,
   readFromStorage,
+  sanitizeDownloadTarget,
   sanitizeProviderOrder,
   writeToStorage,
+  DEFAULT_DOWNLOAD_TARGET,
   DEFAULT_METADATA_THRESHOLD,
   DEFAULT_PLAYLIST_MATCH_THRESHOLD,
   DEFAULT_SEARCH_THRESHOLD,
+  type DownloadTargetSetting,
   type PersistedUiSettings,
 } from './schema';
 
@@ -27,8 +31,12 @@ export const useUiSettingsStore = defineStore('uiSettings', () => {
   const playlistMatchThreshold = ref(DEFAULT_PLAYLIST_MATCH_THRESHOLD);
   const autoFetchMetadata = ref(true);
   const autoDownloadTracks = ref(false);
+  const autoSkipOnError = ref(true);
   const metadataProviderOrder = ref<string[]>(defaultProviderOrder());
   const metadataProviderEnabled = ref<Record<string, boolean>>({});
+  const sourcePriorityOrder = ref<string[]>(defaultSourcePriorityOrder());
+  const sourcePriorityEnabled = ref<Record<string, boolean>>({});
+  const downloadTarget = ref<DownloadTargetSetting>({ ...DEFAULT_DOWNLOAD_TARGET });
 
   let isLoaded = false;
   let saveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -44,8 +52,12 @@ export const useUiSettingsStore = defineStore('uiSettings', () => {
       playlistMatchThreshold.value = data.playlistMatchThreshold;
       autoFetchMetadata.value = data.autoFetchMetadata;
       autoDownloadTracks.value = data.autoDownloadTracks;
+      autoSkipOnError.value = data.autoSkipOnError;
       metadataProviderOrder.value = data.metadataProviderOrder;
       metadataProviderEnabled.value = data.metadataProviderEnabled;
+      sourcePriorityOrder.value = data.sourcePriorityOrder;
+      sourcePriorityEnabled.value = data.sourcePriorityEnabled;
+      downloadTarget.value = data.downloadTarget;
     }
     isLoaded = true;
   }
@@ -59,8 +71,12 @@ export const useUiSettingsStore = defineStore('uiSettings', () => {
       playlistMatchThreshold: playlistMatchThreshold.value,
       autoFetchMetadata: autoFetchMetadata.value,
       autoDownloadTracks: autoDownloadTracks.value,
+      autoSkipOnError: autoSkipOnError.value,
       metadataProviderOrder: metadataProviderOrder.value,
       metadataProviderEnabled: metadataProviderEnabled.value,
+      sourcePriorityOrder: sourcePriorityOrder.value,
+      sourcePriorityEnabled: sourcePriorityEnabled.value,
+      downloadTarget: downloadTarget.value,
     };
   }
 
@@ -95,8 +111,12 @@ export const useUiSettingsStore = defineStore('uiSettings', () => {
       playlistMatchThreshold,
       autoFetchMetadata,
       autoDownloadTracks,
+      autoSkipOnError,
       metadataProviderOrder,
       metadataProviderEnabled,
+      sourcePriorityOrder,
+      sourcePriorityEnabled,
+      downloadTarget,
     ],
     () => {
       save();
@@ -153,9 +173,41 @@ export const useUiSettingsStore = defineStore('uiSettings', () => {
     }
   }
 
+  function setSourcePriorityOrder(order: string[]): void {
+    sourcePriorityOrder.value = sanitizeProviderOrder(order) ?? [];
+  }
+
+  /** По умолчанию (нет ключа) источник включён. */
+  function isSourcePriorityEnabled(id: string): boolean {
+    return sourcePriorityEnabled.value[id] !== false;
+  }
+
+  function toggleSourcePriority(id: string, enabled: boolean): void {
+    if (enabled) {
+      const next = { ...sourcePriorityEnabled.value };
+      delete next[id];
+      sourcePriorityEnabled.value = next;
+    } else {
+      sourcePriorityEnabled.value = {
+        ...sourcePriorityEnabled.value,
+        [id]: false,
+      };
+    }
+  }
+
+  function setAutoSkipOnError(value: boolean): void {
+    autoSkipOnError.value = value;
+  }
+
+  /** Назначение скачивания: `{ pluginId: null }` — локальная папка. */
+  function setDownloadTarget(target: DownloadTargetSetting): void {
+    downloadTarget.value = sanitizeDownloadTarget(target) ?? { ...DEFAULT_DOWNLOAD_TARGET };
+  }
+
   return {
     autoFetchMetadata,
     autoDownloadTracks,
+    autoSkipOnError,
     showSource,
     showFiles,
     metadataThreshold,
@@ -163,6 +215,9 @@ export const useUiSettingsStore = defineStore('uiSettings', () => {
     playlistMatchThreshold,
     metadataProviderOrder,
     metadataProviderEnabled,
+    sourcePriorityOrder,
+    sourcePriorityEnabled,
+    downloadTarget,
 
     load,
     flush,
@@ -173,5 +228,10 @@ export const useUiSettingsStore = defineStore('uiSettings', () => {
     setMetadataProviderOrder,
     isMetadataProviderEnabled,
     toggleMetadataProvider,
+    setSourcePriorityOrder,
+    isSourcePriorityEnabled,
+    toggleSourcePriority,
+    setAutoSkipOnError,
+    setDownloadTarget,
   };
 });

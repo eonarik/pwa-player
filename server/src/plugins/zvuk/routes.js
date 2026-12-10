@@ -3,7 +3,9 @@
 import { Router } from 'express';
 import { searchAll, getStreamUrl, searchMetadataStrict } from './service.js';
 import { RateLimitError } from './sberzvuk-api.js';
+import { logger } from '../../shared/logger.js';
 import { Readable } from 'stream';
+import { getErrorStatus } from '../../shared/errors.js';
 
 export const zvukRoutes = Router();
 
@@ -61,7 +63,7 @@ zvukRoutes.get('/stream', async (req, res) => {
     });
 
     if (!upstream.ok || !upstream.body) {
-      return res.status(upstream.status).json({ error: 'Failed to fetch stream' });
+      return res.status(upstream.status).json({ error: upstream.statusText || 'Failed to fetch stream' });
     }
 
     const contentType = upstream.headers.get('content-type') || 'audio/mpeg';
@@ -73,9 +75,10 @@ zvukRoutes.get('/stream', async (req, res) => {
     Readable.fromWeb(upstream.body).pipe(res);
   } catch (err) {
     if (err instanceof RateLimitError) {
-      return res.status(429).json({ error: 'Zvuk rate limit' });
+      return res.status(429).json({ error: '[zvuk] rate limit' });
     }
-    console.error('[zvuk] stream error:', err);
+    const { code, message } = getErrorStatus(err);
+    console.error(`[zvuk] stream error (track_id: "${id}"): [${code}] ${message}`);
     if (!res.headersSent) {
       res.status(500).json({ error: err.message });
     } else {

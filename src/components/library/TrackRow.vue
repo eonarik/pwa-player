@@ -11,7 +11,7 @@ import { useTrackDisplay } from '@/composables/useTrackDisplay';
 import { downloadOrchestrator } from '@/services/download/DownloadOrchestrator';
 import { hasLocalSource } from '@/services/library/selectors';
 import { formatDuration } from '@/utils/formatDuration';
-import { isLiveStream, isStreamingPlugin, pluginIdFromSource } from '@/plugins/registry';
+import { isLiveStream, pluginIdFromSource } from '@/plugins/registry';
 import type { Track } from '@/types/track';
 
 const props = withDefaults(
@@ -40,7 +40,6 @@ const primaryPluginId = computed(() =>
 );
 
 const isLive = computed(() => isLiveStream(primaryPluginId.value));
-const isStreaming = computed(() => isStreamingPlugin(primaryPluginId.value));
 const isDisliked = computed(() => dislikes.isDisliked(props.track.id));
 
 const { showSource, hasArtist, title, subtitle, hasSubtitle } = useTrackDisplay(computed(() => props.track));
@@ -52,8 +51,10 @@ const displayArtist = computed(() => {
 
 const isDownloading = computed(() => downloadOrchestrator.isDownloading(props.track.id));
 
+// Статус переноса показываем и для стриминговых треков: их офлайн-копия
+// создаётся общим путём (blob -> downloadSpace), а не плагином.
 const downloadProgress = computed<number | null>(() => {
-  if (!props.showDownload || isLive.value || isStreaming.value) return null;
+  if (!props.showDownload || isLive.value) return null;
   if (!isDownloading.value) return null;
   const p = downloadOrchestrator.getProgress(props.track.id);
   if (!p || p.total <= 0) return 0;
@@ -61,7 +62,7 @@ const downloadProgress = computed<number | null>(() => {
 });
 
 const isLocal = computed(() => {
-  if (!props.showDownload || isLive.value || isStreaming.value) return false;
+  if (!props.showDownload || isLive.value) return false;
   return hasLocalSource(props.track);
 });
 
@@ -138,12 +139,6 @@ const isUnavailable = computed(() => props.track.sources.length === 0);
           class="rounded bg-active/20 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-active"
         >
           Live
-        </span>
-        <span
-          v-else-if="isStreaming"
-          class="rounded bg-active/20 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-active"
-        >
-          Стрим
         </span>
         <span v-if="!isLive" class="text-xs tabular-nums text-fg-muted">
           {{ formatDuration(track.duration) }}

@@ -1,16 +1,17 @@
 // src/services/download/single-track.ts
 
-import type { CloudTrackSource, Track, TrackSource } from '@/types/track';
-import { loadPlugin, pluginIdFromSource } from '@/plugins/registry';
+import type { Track } from '@/types/track';
+import { loadPlugin } from '@/plugins/registry';
 import { createPluginContext } from '@/plugins/context';
-import { createLibraryWriter } from '@/stores/library';
 import { downloadSpaceService } from './DownloadSpaceService';
 import { DownloadError } from './types';
 import { metadataWorkerService } from '../metadata/MetadataWorkerService';
 import { metadataService } from '../metadata/MetadataService';
-import { newTrackSourceId } from '@/types/ids';
 import { logger } from '@/utils/logger';
 import type { ActiveDownloads } from './active-downloads';
+import { resolveDownloadTarget } from './target';
+import { attachCloudSource, pickDownloadSource, transferTrackToCloud } from './transfer';
+import { attachLocalSource } from './local-source';
 
 export const MAX_DOWNLOAD_ATTEMPTS = 3;
 
@@ -25,12 +26,40 @@ export async function downloadTrackInternal(
   externalSignal: AbortSignal | null,
   options: SingleTrackOptions,
 ): Promise<void> {
-  const cloudSource = track.sources.find((s) => s.kind === 'cloud');
-  if (!cloudSource) {
-    throw new Error(`Track "${track.id}" has no cloud source to download`);
+  const resolved = await resolveDownloadTarget();
+  if (resolved.target.kind === 'cloud') {
+    const abort = new AbortController();
+    if (externalSignal) {
+      if (externalSignal.aborted) throw new DOMException('Aborted', 'AbortError');
+      externalSignal.addEventListener('abort', () => abort.abort(), { once: true });
+    }
+    options.active.begin(track.id, abort);
+    try {
+      const result = await transferTrackToCloud(track, resolved.target, { signal: abort.signal });
+      if (result) attachCloudSource(track, result.source);
+    } catch (err) {
+      if (!(err instanceof DOMException && err.name === 'AbortError')) {
+        logger.error(`[download] cloud transfer failed for "${track.title}"`, err);
+      }
+      throw err;
+    } finally {
+      options.active.finish(track.id);
+    }
+    return;
   }
 
-  const pluginId = pluginIdFromSource(cloudSource.pluginId);
+  // Скачиваем тот источник, чей плагин поддерживает downloadTrack: в плейлисте
+  // трек может приходить из нескольких плагинов (стрим + файл на Диске).
+  // Уже скачан — выходим без действий.
+  const hasLocal = track.sources.some((s) => s.kind === 'local');
+  if (hasLocal) return;
+
+  const picked = pickDownloadSource(track);
+  if (!picked) {
+    throw new Error(`Трек "${track.title}" не имеет скачиваемого источника`);
+  }
+
+  const { pluginId, source: cloudSource } = picked;
   const plugin = await loadPlugin(pluginId);
   if (!plugin.canDownload || !plugin.downloadTrack) {
     throw new Error(`Plugin "${pluginId}" does not support download`);
@@ -61,7 +90,7 @@ export async function downloadTrackInternal(
           },
         });
 
-        attachLocalSource(track, pluginId, cloudSource, result.handle);
+        attachLocalSource(track, pluginId, cloudSource.folderId, result.handle);
 
         if (track.sources[0]?.kind !== 'local') {
           try {
@@ -104,33 +133,6 @@ export async function downloadTrackInternal(
   } finally {
     active.finish(track.id);
   }
-}
-
-/**
- * Скачанный файл становится локальным источником трека: он добавляется с
- * приоритетом 10 (ниже cloud/streaming-источников нет — локальный выигрывает),
- * остальные источники сохраняются, порядок пересобирается по priority.
- */
-function attachLocalSource(
-  track: Track,
-  pluginId: string,
-  cloudSource: CloudTrackSource,
-  handle: FileSystemFileHandle,
-): void {
-  const localSource: TrackSource = {
-    id: newTrackSourceId(),
-    pluginId,
-    priority: 10,
-    kind: 'local',
-    handle,
-    folderId: cloudSource.folderId,
-  };
-
-  const nextSources = [localSource, ...track.sources.filter((s) => s.kind !== 'local')].sort(
-    (a, b) => a.priority - b.priority,
-  );
-
-  createLibraryWriter().updateTrackSources(track.id, nextSources);
 }
 
 function retryDelay(ms: number, signal: AbortSignal): Promise<void> {

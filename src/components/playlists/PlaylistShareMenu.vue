@@ -14,10 +14,16 @@ import { encodeBlueprint, type BlueprintData, type BlueprintTrack } from '@/util
 import type { Playlist, PlaylistExportTrack } from '@/types/collection';
 import { logger } from '@/utils/logger';
 
-const props = defineProps<{ playlist: Playlist }>();
+const props = defineProps<{ playlist: Playlist; hideTrigger?: boolean }>();
 
 const library = useLibraryStore();
 const isOpen = ref(false);
+
+function open(): void {
+  isOpen.value = true;
+}
+
+defineExpose({ open });
 const isEncoding = ref(false);
 const isShowStringOpen = ref(false);
 const encodedString = ref<string | null>(null);
@@ -151,6 +157,7 @@ function copyFromModal() {
 <template>
   <div class="flex items-center gap-2">
     <IconButton
+      v-if="!hideTrigger"
       icon="share"
       label="Поделиться плейлистом"
       data-testid="playlist-share-trigger"

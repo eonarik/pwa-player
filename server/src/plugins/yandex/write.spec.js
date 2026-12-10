@@ -2,13 +2,22 @@
 
 // oxlint-disable vitest/require-mock-type-parameters
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import express from 'express';
 import http from 'node:http';
-import { yandexCreateFolder, yandexDeleteResource, yandexMoveResource } from '../../shared/yandexApi.js';
+import {
+  yandexCreateFolder,
+  yandexDeleteResource,
+  yandexMoveResource,
+  yandexGetUploadUrl,
+  yandexResourceMeta,
+} from '../../shared/yandexApi.js';
 
 // Сохраняем оригинальный fetch ДО моков (для запросов к локальному серверу).
 const originalFetch = globalThis.fetch;
+
+// PUT на upload-href внутри /upload.
+const putFetch = vi.fn();
 
 // Мокаем yandexApi
 vi.mock('../../shared/yandexApi.js', async (importOriginal) => {
@@ -18,6 +27,13 @@ vi.mock('../../shared/yandexApi.js', async (importOriginal) => {
     yandexCreateFolder: vi.fn(async () => ({ status: 201 })),
     yandexDeleteResource: vi.fn(async () => ({ status: 204 })),
     yandexMoveResource: vi.fn(async () => ({ status: 201 })),
+    yandexGetUploadUrl: vi.fn(async () => ({ href: 'https://upload.example.test/', method: 'PUT' })),
+    // По умолчанию файла нет (404). Тесты конфликта переопределяют.
+    yandexResourceMeta: vi.fn(async () => {
+      const err = new Error('not found');
+      err.status = 404;
+      throw err;
+    }),
   };
 });
 
@@ -91,6 +107,30 @@ function buildApp() {
 }
 
 const SESSION = { accessToken: 'test-token' };
+
+/** PUT с сырым телом (для /upload, где express.raw). */
+function putRaw(app, path, { session, body }) {
+  return new Promise((resolve, reject) => {
+    const server = http.createServer(app);
+    server.listen(0, '127.0.0.1', async () => {
+      const port = server.address().port;
+      try {
+        const res = await originalFetch(`http://127.0.0.1:${port}${path}`, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'audio/mpeg',
+            ...(session ? { 'X-Test-Session': JSON.stringify(session) } : {}),
+          },
+          body,
+        });
+        const data = await res.json().catch(() => null);
+        server.close(() => resolve({ status: res.status, data }));
+      } catch (err) {
+        server.close(() => reject(err));
+      }
+    });
+  });
+}
 
 describe('yandex: POST /folder', () => {
   beforeEach(() => {
@@ -234,5 +274,80 @@ describe('yandex: POST /move', () => {
       session: SESSION,
     });
     expect(res.status).toBe(404);
+  });
+});
+
+describe('yandex: PUT /upload', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    putFetch.mockReset();
+    putFetch.mockResolvedValue({ ok: true, status: 200 });
+    vi.stubGlobal('fetch', putFetch);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('401 без сессии', async () => {
+    const res = await makeRequest(buildApp(), 'PUT', '/api/disk/upload?path=/Music/1&name=track.mp3', {
+      session: null,
+    });
+    expect(res.status).toBe(401);
+  });
+
+  it('400 без name', async () => {
+    const res = await makeRequest(buildApp(), 'PUT', '/api/disk/upload?path=/Music/1', {
+      session: SESSION,
+      headers: { 'Content-Type': 'audio/mpeg' },
+    });
+    expect(res.status).toBe(400);
+    expect(res.data.error).toContain('name is required');
+  });
+
+  it('200 — загружает файл (через yandexGetUploadUrl + fetch PUT)', async () => {
+    const res = await putRaw(
+      buildApp(),
+      `/api/disk/upload?path=${encodeURIComponent('/Music/1')}&name=track.mp3`,
+      { session: SESSION, body: Buffer.from('fake-mp3-data') },
+    );
+
+    expect(res.status).toBe(200);
+    expect(res.data.ok).toBe(true);
+    expect(yandexGetUploadUrl).toHaveBeenCalledOnce();
+    expect(putFetch).toHaveBeenCalledOnce();
+  });
+
+  it('409 — файл уже существует, overwrite не запрошен', async () => {
+    yandexResourceMeta.mockImplementation(async () => ({ name: 'track.mp3', type: 'file' }));
+
+    const res = await putRaw(
+      buildApp(),
+      `/api/disk/upload?path=${encodeURIComponent('/Music/1')}&name=track.mp3`,
+      { session: SESSION, body: Buffer.from('fake') },
+    );
+    expect(res.status).toBe(409);
+    expect(res.data.exists).toBe(true);
+  });
+
+  it('200 при 409 — если overwrite=1', async () => {
+    yandexResourceMeta.mockImplementation(async () => ({ name: 'track.mp3', type: 'file' }));
+
+    const res = await putRaw(
+      buildApp(),
+      `/api/disk/upload?path=${encodeURIComponent('/Music/1')}&name=track.mp3&overwrite=1`,
+      { session: SESSION, body: Buffer.from('fake') },
+    );
+    expect(res.status).toBe(200);
+    expect(res.data.ok).toBe(true);
+  });
+
+  it('400 — name с slash запрещён', async () => {
+    const res = await makeRequest(buildApp(), 'PUT', '/api/disk/upload?path=/Music/1&name=a/b', {
+      session: SESSION,
+      headers: { 'Content-Type': 'audio/mpeg' },
+    });
+    expect(res.status).toBe(400);
+    expect(res.data.error).toContain('name is required');
   });
 });

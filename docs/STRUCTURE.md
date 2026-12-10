@@ -2,6 +2,7 @@
 ├── docs
 │   ├── architecture.md
 │   ├── conventions.md
+│   ├── conventions-recipes.md
 │   ├── data-model.md
 │   ├── plugins.md
 │   ├── README.md
@@ -25,7 +26,9 @@
 │   │   ├── 12-playlist-sharing.spec.ts
 │   │   ├── 13-clipboard-watcher.spec.ts
 │   │   ├── 14-metadata-same-title.spec.ts
-│   │   └── 15-physical-tracks-merge.spec.ts
+│   │   ├── 15-physical-tracks-merge.spec.ts
+│   │   ├── 16-stream-search.spec.ts
+│   │   └── 17-playlist-header.spec.ts
 │   ├── fixtures
 │   │   └── mp3_15s_sample_file_236KB.mp3
 │   ├── helpers
@@ -149,6 +152,8 @@
 │   │   │   ├── LinkButton.vue
 │   │   │   ├── PlayingIndicator.stories.ts
 │   │   │   ├── PlayingIndicator.vue
+│   │   │   ├── SelectMenu.stories.ts
+│   │   │   ├── SelectMenu.vue
 │   │   │   ├── Select.stories.ts
 │   │   │   ├── Select.vue
 │   │   │   ├── Spinner.stories.ts
@@ -160,7 +165,12 @@
 │   │   ├── catalog
 │   │   │   └── CatalogLayout.vue
 │   │   ├── download
-│   │   │   └── SpacePermissionModal.vue
+│   │   │   ├── __tests__
+│   │   │   ├── DownloadDestinationPicker.vue
+│   │   │   ├── DownloadModal.vue
+│   │   │   ├── DownloadTrackList.vue
+│   │   │   ├── SpacePermissionModal.vue
+│   │   │   └── UploadConflictModal.vue
 │   │   ├── icons
 │   │   │   ├── IconAlbum.vue
 │   │   │   ├── IconAlertTriangle.vue
@@ -185,6 +195,7 @@
 │   │   │   ├── IconHeart.vue
 │   │   │   ├── IconHistory.vue
 │   │   │   ├── IconHome.vue
+│   │   │   ├── IconInfo.vue
 │   │   │   ├── IconLink.vue
 │   │   │   ├── IconListPlay.vue
 │   │   │   ├── IconList.vue
@@ -220,7 +231,6 @@
 │   │   │   ├── metadata
 │   │   │   ├── AlbumSelect.vue
 │   │   │   ├── BatchAddToPlaylistButton.vue
-│   │   │   ├── BatchDownloadButton.vue
 │   │   │   ├── FileListItem.vue
 │   │   │   ├── FileLocationFilter.vue
 │   │   │   ├── FolderActionsMenu.vue
@@ -297,6 +307,12 @@
 │   │   ├── settings
 │   │   │   ├── fields
 │   │   │   └── PluginSettingsSection.vue
+│   │   ├── streamSearch
+│   │   │   ├── StreamMatchList.vue
+│   │   │   ├── StreamSearchButton.vue
+│   │   │   ├── StreamSearchModal.vue
+│   │   │   ├── StreamSearchOptions.vue
+│   │   │   └── useStreamSearch.ts
 │   │   └── ui
 │   │       ├── AddRemoveButton.vue
 │   │       ├── CoverImage.stories.ts
@@ -309,6 +325,7 @@
 │   │       ├── ModalHost.vue
 │   │       ├── SettingsActionRow.vue
 │   │       ├── ShowSourceCheckbox.vue
+│   │       ├── StreamingPluginPicker.vue
 │   │       ├── ToastHost.stories.ts
 │   │       ├── ToastHost.vue
 │   │       ├── TrackCover.stories.ts
@@ -330,6 +347,7 @@
 │   │   ├── useCollectionView.ts
 │   │   ├── useDocumentTitle.ts
 │   │   ├── useDominantColor.ts
+│   │   ├── useDownloadModal.ts
 │   │   ├── useFolderSync.ts
 │   │   ├── useItemHeight.ts
 │   │   ├── useKeyboardShortcuts.ts
@@ -343,9 +361,11 @@
 │   │   ├── usePluginsList.ts
 │   │   ├── usePwaUpdate.ts
 │   │   ├── useSoftTtlCache.ts
+│   │   ├── useStreamSearch.ts
 │   │   ├── useSwipe.ts
 │   │   ├── useTrackCapabilities.spec.ts
 │   │   ├── useTrackCapabilities.ts
+│   │   ├── useTrackDisplay.spec.ts
 │   │   ├── useTrackDisplay.ts
 │   │   ├── useTrackDownloadAction.spec.ts
 │   │   ├── useTrackDownloadAction.ts
@@ -408,6 +428,7 @@
 │   │   ├── shared
 │   │   │   ├── CreateFolderModal.vue
 │   │   │   ├── FolderMovePicker.vue
+│   │   │   ├── FolderTreePicker.vue
 │   │   │   ├── movePicker.model.spec.ts
 │   │   │   ├── movePicker.model.ts
 │   │   │   ├── MovePickerNode.vue
@@ -417,10 +438,10 @@
 │   │   │   ├── useWriteOperations.spec.ts
 │   │   │   └── useWriteOperations.ts
 │   │   ├── __tests__
-│   │   │   └── candidateFileName.spec.ts
+│   │   │   ├── candidateFileName.spec.ts
+│   │   │   └── searchStreams.spec.ts
 │   │   ├── yandexDisk
 │   │   │   ├── backgroundScan.ts
-│   │   │   ├── concurrency.ts
 │   │   │   ├── constants.ts
 │   │   │   ├── createPlugin.ts
 │   │   │   ├── download.ts
@@ -452,7 +473,6 @@
 │   │   │   ├── extension.ts
 │   │   │   ├── index.ts
 │   │   │   ├── manifest.ts
-│   │   │   ├── restoreUnavailable.ts
 │   │   │   ├── ZvukService.ts
 │   │   │   └── ZvukView.vue
 │   │   ├── contextDeps.spec.ts
@@ -499,18 +519,30 @@
 │   │   │   ├── active-downloads.ts
 │   │   │   ├── batch.spec.ts
 │   │   │   ├── batch.ts
+│   │   │   ├── downloadBlobToFile.ts
 │   │   │   ├── DownloadOrchestrator.ts
 │   │   │   ├── DownloadSpaceService.ts
 │   │   │   ├── downloadUrlToFile.ts
 │   │   │   ├── getFileFromPath.ts
+│   │   │   ├── local-save.ts
+│   │   │   ├── local-source.ts
 │   │   │   ├── manage.spec.ts
 │   │   │   ├── manage.ts
 │   │   │   ├── PermissionService.ts
+│   │   │   ├── row-status.spec.ts
+│   │   │   ├── row-status.ts
 │   │   │   ├── scanDirectory.ts
+│   │   │   ├── single-track.fixtures.ts
+│   │   │   ├── single-track.retry.spec.ts
 │   │   │   ├── single-track.spec.ts
 │   │   │   ├── single-track.ts
 │   │   │   ├── SyncService.ts
-│   │   │   └── types.ts
+│   │   │   ├── target.spec.ts
+│   │   │   ├── target.ts
+│   │   │   ├── transfer.spec.ts
+│   │   │   ├── transfer.ts
+│   │   │   ├── types.ts
+│   │   │   └── uploadConflict.ts
 │   │   ├── events
 │   │   │   ├── bus.spec.ts
 │   │   │   └── bus.ts
@@ -565,6 +597,12 @@
 │   │   │   └── PwaService.ts
 │   │   ├── sort
 │   │   │   └── SortService.ts
+│   │   ├── streamSearch
+│   │   │   ├── apply.spec.ts
+│   │   │   ├── apply.ts
+│   │   │   ├── match.spec.ts
+│   │   │   ├── match.ts
+│   │   │   └── session.ts
 │   │   ├── telemetry
 │   │   │   ├── autoFlush.ts
 │   │   │   ├── counters.ts
@@ -584,7 +622,8 @@
 │   │   ├── audioExtensions.spec.ts
 │   │   ├── audioExtensions.ts
 │   │   ├── paths.spec.ts
-│   │   └── paths.ts
+│   │   ├── paths.ts
+│   │   └── upload.ts
 │   ├── stores
 │   │   ├── library
 │   │   │   ├── store
@@ -597,6 +636,8 @@
 │   │   │   ├── playerHelpers.ts
 │   │   │   ├── playerPersistence.ts
 │   │   │   ├── playerRestore.ts
+│   │   │   ├── sourcePriority.spec.ts
+│   │   │   ├── sourcePriority.ts
 │   │   │   └── timeLoop.ts
 │   │   ├── uiSettings
 │   │   │   ├── index.ts
@@ -607,7 +648,9 @@
 │   │   ├── history.spec.ts
 │   │   ├── history.ts
 │   │   ├── playlists.ts
-│   │   └── uiSettings.metadataProviderOrder.spec.ts
+│   │   ├── uiSettings.downloadTarget.spec.ts
+│   │   ├── uiSettings.metadataProviderOrder.spec.ts
+│   │   └── uiSettings.sourcePriority.spec.ts
 │   ├── test
 │   │   ├── audioMockState.ts
 │   │   ├── mockAudio.ts
@@ -628,6 +671,8 @@
 │   │   └── transfer.ts
 │   ├── utils
 │   │   ├── artists.ts
+│   │   ├── concurrency.spec.ts
+│   │   ├── concurrency.ts
 │   │   ├── deepToRaw.ts
 │   │   ├── dominantColor.ts
 │   │   ├── downloadFile.ts
@@ -673,7 +718,8 @@
 │   │   │   ├── SettingsAbout.vue
 │   │   │   ├── SettingsData.vue
 │   │   │   ├── SettingsGeneral.vue
-│   │   │   └── SettingsPlugins.vue
+│   │   │   ├── SettingsPlugins.vue
+│   │   │   └── SourcePriorityList.vue
 │   │   ├── AlbumsView.vue
 │   │   ├── AlbumView.vue
 │   │   ├── ArtistsView.vue
@@ -714,4 +760,4 @@
 ├── vitest.config.ts
 └── vitest.setup.ts
 
-100 directories, 615 files
+103 directories, 658 files

@@ -11,6 +11,13 @@ export const DEFAULT_METADATA_THRESHOLD = 0.75;
 export const DEFAULT_SEARCH_THRESHOLD = 0.75;
 export const DEFAULT_PLAYLIST_MATCH_THRESHOLD = 0.75;
 
+export interface DownloadTargetSetting {
+  /** null — локальная папка (downloadSpace). Иначе id плагина, принимающего файлы. */
+  pluginId: string | null;
+  /** Папка плагина назначения (null для локального). */
+  folderId: string | null;
+}
+
 export interface PersistedUiSettings {
   showSource: boolean;
   showFiles: boolean;
@@ -19,8 +26,24 @@ export interface PersistedUiSettings {
   playlistMatchThreshold: number;
   autoFetchMetadata: boolean;
   autoDownloadTracks: boolean;
+  autoSkipOnError: boolean;
   metadataProviderOrder: string[];
   metadataProviderEnabled: Record<string, boolean>;
+  sourcePriorityOrder: string[];
+  sourcePriorityEnabled: Record<string, boolean>;
+  downloadTarget: DownloadTargetSetting;
+}
+
+export const DEFAULT_DOWNLOAD_TARGET: DownloadTargetSetting = { pluginId: null, folderId: null };
+
+/** Объект назначения скачивания; мусор → null (дефолт). */
+export function sanitizeDownloadTarget(raw: unknown): DownloadTargetSetting | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const { pluginId, folderId } = raw as Record<string, unknown>;
+  if (pluginId !== null && typeof pluginId !== 'string') return null;
+  if (folderId !== null && typeof folderId !== 'string') return null;
+  if (!pluginId || !folderId) return DEFAULT_DOWNLOAD_TARGET;
+  return { pluginId, folderId };
 }
 
 /** Порог сравнения — число из [0, 1]. Всё остальное считаем битым. */
@@ -81,6 +104,26 @@ export function defaultProviderOrder(): string[] {
   return order;
 }
 
+/**
+ * Дефолтный порядок источников воспроизведения:
+ * плагины с manifest.sourcePriority по возрастанию (при равенстве — по order).
+ * Плагины без sourcePriority (радио, поиск) в списке не участвуют.
+ */
+export function defaultSourcePriorityOrder(): string[] {
+  try {
+    return getPlugins()
+      .filter((m) => m.sourcePriority !== undefined)
+      .sort((a, b) => {
+        const byPriority = (a.sourcePriority ?? 0) - (b.sourcePriority ?? 0);
+        if (byPriority !== 0) return byPriority;
+        return (a.order ?? 0) - (b.order ?? 0);
+      })
+      .map((m) => m.id);
+  } catch {
+    return [];
+  }
+}
+
 export function defaultValues(): PersistedUiSettings {
   return {
     showSource: false,
@@ -90,8 +133,12 @@ export function defaultValues(): PersistedUiSettings {
     playlistMatchThreshold: DEFAULT_PLAYLIST_MATCH_THRESHOLD,
     autoFetchMetadata: true,
     autoDownloadTracks: false,
+    autoSkipOnError: true,
     metadataProviderOrder: defaultProviderOrder(),
     metadataProviderEnabled: {},
+    sourcePriorityOrder: defaultSourcePriorityOrder(),
+    sourcePriorityEnabled: {},
+    downloadTarget: { ...DEFAULT_DOWNLOAD_TARGET },
   };
 }
 
@@ -131,6 +178,25 @@ function normalizeEnabled(raw: unknown, order: string[], legacyDisabled: boolean
   const disabled: Record<string, boolean> = {};
   for (const id of order) disabled[id] = false;
   return disabled;
+}
+
+/**
+ * Порядок источников воспроизведения из сохранённых настроек.
+ * Недостающие (новые плагины с sourcePriority) дописываем в конец.
+ */
+function normalizeSourcePriorityOrder(raw: unknown): string[] {
+  const sanitized = sanitizeProviderOrder(raw);
+  if (sanitized === null) return defaultSourcePriorityOrder();
+
+  const seen = new Set(sanitized);
+  for (const id of defaultSourcePriorityOrder()) {
+    if (!seen.has(id)) {
+      sanitized.push(id);
+      seen.add(id);
+    }
+  }
+
+  return sanitized;
 }
 
 /**
@@ -184,8 +250,12 @@ export function readFromStorage(): PersistedUiSettings | null {
         : DEFAULT_PLAYLIST_MATCH_THRESHOLD,
       autoFetchMetadata: parsed.autoFetchMetadata ?? true,
       autoDownloadTracks: parsed.autoDownloadTracks ?? false,
+      autoSkipOnError: parsed.autoSkipOnError ?? true,
       metadataProviderOrder,
       metadataProviderEnabled,
+      sourcePriorityOrder: normalizeSourcePriorityOrder(parsed.sourcePriorityOrder),
+      sourcePriorityEnabled: sanitizeEnabled(parsed.sourcePriorityEnabled) ?? {},
+      downloadTarget: sanitizeDownloadTarget(parsed.downloadTarget) ?? { ...DEFAULT_DOWNLOAD_TARGET },
     };
   } catch (err) {
     logger.warn('[uiSettings] failed to read from localStorage', err);

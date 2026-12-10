@@ -122,6 +122,9 @@
 | `scanDirectory.ts`        | `scanDirectory(dir, prefix)`                                                        | Рекурсивный обход папки → `Map<string, ScannedFile>` |
 | `getFileFromPath.ts`      | `getFileFromPath()`, `getFileHandleFromPath()`                                      | Резолв файла/handle по относительному пути           |
 | `downloadUrlToFile.ts`    | `downloadUrlToFile(url, options)`                                                   | Скачивание URL → файл (streaming)                    |
+| `target.ts`               | `resolveDownloadTarget()`, `DownloadTarget`, `ResolvedDownloadTarget`               | Назначение скачивания (local или cloud)              |
+| `transfer.ts`             | `transferTrackToCloud()`, `attachCloudSource()`, `pickTransferSource()`, `baseFileName()` | Перенос трека в облачную папку + cloud-source  |
+| `uploadConflict.ts`       | `uploadConflictService` (`beginBatch`/`endBatch`/`resolve`)                         | Вопрос о конфликте имён на весь пакет                |
 | `types.ts`                | `TrackDownloadState`, `DownloadError`, `SyncIssues`, `SyncReport`, `SelectedIssues` | Типы                                                 |
 
 **`DownloadOrchestrator`** — класс-singleton (`getInstance()`, `downloadOrchestrator`). Методы: `isDownloading(trackId)`, `getProgress(trackId)`, `cancel(trackId)`, `downloadTrack(track)`, `downloadMany(tracks)`, `cancelBatch()`, `removeDownloaded(track)`, `scan(pluginId)`. Getters: `version`, `isBatchDownloading`, `batchProgress`.
@@ -135,6 +138,30 @@
 **`PermissionService`** — `queryPermission(handle, mode)`, `requestPermission(handle, mode)`, `hasPermission(handle, mode)`. `requestPermission` — только внутри user gesture.
 
 **`scanDirectory(dir, prefix)`** — рекурсивно, только файлы (все, не только аудио; фильтрация — на стороне плагина).
+
+**Облачное назначение.** `downloadTrackInternal` сначала резолвит `DownloadTarget`. Для `cloud` байты берутся из cloud/streaming-источника (`readSourceBlob`) и заливаются через `plugin.uploadFile`; результат цепляется к треку как `CloudTrackSource` (`attachCloudSource`, повтор того же `remotePath` — no-op). `409` превращается в `UploadConflictError` → `uploadConflictService.resolve()` → «Перезаписать / Переименовать / Отмена».
+
+## Stream search (src/services/streamSearch/)
+
+| Файл       | Экспорты                                                         | Назначение                              |
+| ---------- | ---------------------------------------------------------------- | --------------------------------------- |
+| `match.ts` | `matchTracks()`, `matchTracksPerPlugin()`, `trackSimilarity()`, `filterTracksNeedingStreams()`, `isExactMatch()`, `sortByConfidence()`, `EXACT_SIMILARITY`, `TrackMatch`, `TrackMatchGroup` | Сопоставление треков с кандидатами |
+| `apply.ts` | `applyMatches()`, `toManualPatch()`, `toCandidateExtMetadata()`, `ApplyMatchesResult`  | Применение матчей: метаданные + источник + скачивание |
+| `session.ts` | `streamSearchSession`, `saveSession()`, `clearSession()` | Незавершённая сессия между открытиями модалки (в памяти) |
+
+**`matchTracks(tracks, results, { threshold, checkDuration })`** — лучший кандидат на трек не ниже порога (`uiSettings.searchThreshold`); при `checkDuration` допуск 10 сек.
+
+**`matchTracksPerPlugin(tracks, results, options)`** — возвращает `TrackMatchGroup[]`: на каждый трек по одному лучшему кандидату от каждого плагина (по убыванию сходства). Используется модалкой для мультивыбора стримингов: пользователь переключает активного кандидателя пилюлями сервиса, применяется активный.
+
+**`isExactMatch(match)`** — `similarity >= EXACT_SIMILARITY` (0.995): то, что UI показывает как 100%. Только такие строки помечаются выбранными автоматически; остальные пользователь включает вручную.
+
+**`sortByConfidence(matches)`** — сортировка по возрастанию сходства: сверху самые ненадёжные, чтобы их проверили первыми.
+
+**`filterTracksNeedingStreams(tracks, pluginIds)`** — пул поиска: треки, у которых ещё нет streaming-source хотя бы одного из выбранных плагинов.
+
+**`applyMatches(matches, { applyMetadata, useAsSource, download, signal, onProgress })`** — применяет метаданные через `metadataService.updateManual`, источник через `metadataService.invokeApplyCandidate` и/или качает звук в папку назначения. Ошибка одного трека не прерывает пакет, `AbortError` пробрасывается.
+
+**`session.ts`** — модульный `ref` с последней незавершённой сессией (матчи, выбор, pending, плагины). Закрытие модалки без применения сохраняет её, повторное открытие восстанавливает; применение (`discard()`) очищает. Не персистится между перезагрузками.
 
 ## Persistence (src/services/persistence/)
 

@@ -10,7 +10,7 @@ if (typeof window.process === 'undefined') window.process = process;
 import { createApp } from 'vue';
 import { createPinia } from 'pinia';
 
-import '@/plugins/registry';
+import { activatePluginByCode, setPluginDisconnected, getUploadCapablePlugins } from '@/plugins/registry';
 
 import App from './App.vue';
 import router from './router';
@@ -133,6 +133,10 @@ async function bootstrap() {
     }, 1000);
 
     window.__countNodes = () => document.querySelectorAll('*').length;
+
+    // Тестовый хук реестра: e2e проверяет реактивность списков плагинов
+    // (назначение скачивания) без прохода через UI-формы активации/отключения.
+    window.__registry = { activatePluginByCode, setPluginDisconnected, getUploadCapablePlugins };
   }
 }
 

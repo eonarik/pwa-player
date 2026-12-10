@@ -97,7 +97,9 @@ onMounted(async () => {
 
     <template #footer>
       <div class="flex items-center justify-end gap-2">
-        <Button variant="ghost" :disabled="isSubmitting" @click="cancel">Отмена</Button>
+        <Button variant="ghost" :disabled="isSubmitting" data-testid="create-folder-cancel" @click="cancel">
+          Отмена
+        </Button>
         <Button variant="primary" :disabled="!canSubmit" data-testid="create-folder-submit" @click="submit">
           <Spinner v-if="isSubmitting" size="sm" />
           <span v-else>{{ submitLabel }}</span>

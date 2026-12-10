@@ -61,6 +61,8 @@ export interface IYandexService {
   removeResource?(path: string): Promise<{ ok: true }>;
   /** Переименовывает/перемещает ресурс. */
   moveResource?(fromPath: string, toPath: string): Promise<{ ok: true }>;
+  /** Загружает файл в `parentPath` с именем `fileName`. */
+  uploadFile?(parentPath: string, fileName: string, blob: Blob, options?: { overwrite?: boolean }): Promise<{ path: string }>;
 }
 
 export interface PersistedYandexFolder {

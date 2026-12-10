@@ -7,6 +7,7 @@ withDefaults(
     description?: string;
     variant?: 'default' | 'danger';
     disabled?: boolean;
+    testId?: string;
   }>(),
   { variant: 'default', disabled: false },
 );
@@ -20,6 +21,7 @@ const emit = defineEmits<{
   <button
     type="button"
     :disabled="disabled"
+    :data-testid="testId"
     class="flex w-full items-center justify-between gap-4 bg-card-bg px-4 py-3 text-left transition hover:bg-hover-bg disabled:cursor-not-allowed disabled:opacity-50"
     @click="emit('click')"
   >

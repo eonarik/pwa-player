@@ -7,10 +7,13 @@ import { AuthError } from '@/services/api/errors';
 import { metadataService } from '@/services/metadata/MetadataService';
 import { isLiveStream } from '@/plugins/registry';
 import { useLibraryStore } from '@/stores/library';
+import { useUiSettingsStore } from '@/stores/uiSettings';
+import { sortSourcesForPlayback } from '../sourcePriority';
 import { shuffleArray, findPlayableIndex, findFirstPlayableIndex } from '../playerHelpers';
 import type { PlayerActionsRefs } from './types';
 import type { Helpers } from './helpers';
 import type { Errors } from './errors';
+import type { TrackSource } from '@/types/track';
 import { logger } from '@/utils/logger';
 
 export function createNavigation(refs: PlayerActionsRefs, helpers: Helpers, errors: Errors) {
@@ -28,13 +31,26 @@ export function createNavigation(refs: PlayerActionsRefs, helpers: Helpers, erro
   const { shouldSkipAuto } = helpers;
   const { handleAuthError, skipToNextOnError } = errors;
 
+  /** Источники в порядке воспроизведения, без выключенных плагинов. */
+  function playbackSources(sources: readonly TrackSource[]): TrackSource[] {
+    const ui = useUiSettingsStore();
+    return sortSourcesForPlayback(sources, ui.sourcePriorityOrder, (pluginId) =>
+      ui.isSourcePriorityEnabled(pluginId),
+    );
+  }
+
+  function stopOnError(): void {
+    refs.isPlaying.value = false;
+    audioService.pause();
+  }
+
   async function playAt(index: number): Promise<void> {
     let track = queue.value[index];
     if (!track) return;
 
     playbackVersion.value++;
 
-    let sortedSources = [...track.sources].sort((a, b) => a.priority - b.priority);
+    let sortedSources = playbackSources(track.sources);
 
     // Авто-восстановление источника: если трек без источников (например,
     // виртуальный из плейлиста), пробуем найти метаданные (Звук → iTunes → Deezer).
@@ -48,7 +64,7 @@ export function createNavigation(refs: PlayerActionsRefs, helpers: Helpers, erro
           if (updated && updated.sources.length > 0) {
             queue.value[index] = { ...track, ...updated };
             track = queue.value[index]!;
-            sortedSources = [...track.sources].sort((a, b) => a.priority - b.priority);
+            sortedSources = playbackSources(track.sources);
           }
         }
       } catch (err) {
@@ -59,8 +75,10 @@ export function createNavigation(refs: PlayerActionsRefs, helpers: Helpers, erro
     if (sortedSources.length === 0) {
       toastService.error('Не удалось воспроизвести трек (все источники недоступны)');
 
-      if (queue.value.length > 1) {
+      if (queue.value.length > 1 && useUiSettingsStore().autoSkipOnError) {
         skipToNextOnError();
+      } else if (queue.value.length > 1) {
+        stopOnError();
       } else {
         refs.isPlaying.value = false;
         audioService.pause();
@@ -112,7 +130,11 @@ export function createNavigation(refs: PlayerActionsRefs, helpers: Helpers, erro
     logger.error('[player] All sources failed for track', track.id, lastError);
     toastService.error('Не удалось воспроизвести трек (все источники недоступны)');
 
-    skipToNextOnError();
+    if (useUiSettingsStore().autoSkipOnError) {
+      skipToNextOnError();
+    } else {
+      stopOnError();
+    }
   }
 
   function next(): void {

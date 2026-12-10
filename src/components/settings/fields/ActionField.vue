@@ -19,6 +19,7 @@ const emit = defineEmits<{
     :title="field.label"
     :description="field.description"
     :variant="field.variant"
+    :test-id="`settings-action-${field.id}`"
     @click="emit('action', field.id)"
     :disabled="disabled"
   />

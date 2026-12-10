@@ -7,14 +7,16 @@ import { asFolderId, asTrackSourceId, newTrackId } from '@/types/ids';
 import { useTrackCapabilities } from './useTrackCapabilities';
 
 const h = vi.hoisted(() => ({
-  pluginCanDownload: vi.fn((_pluginId: string) => false),
   isLiveStream: vi.fn((_pluginId: string) => false),
   isLinearContent: vi.fn((_pluginId: string) => false),
   isStreamingPlugin: vi.fn((_pluginId: string) => false),
   pluginIdFromSource: vi.fn((pluginId: string) => `resolved:${pluginId}`),
+  pickDownloadSourcePlugin: vi.fn((_track: unknown): string | null => null),
 }));
 
 vi.mock('@/plugins/registry', () => h);
+// canDownload строится через pickDownloadSourcePlugin: мокаем сервисный слой целиком.
+vi.mock('@/services/download/batch', () => ({ pickDownloadSourcePlugin: h.pickDownloadSourcePlugin }));
 
 function trackWithSource(pluginId: string | null): Track {
   return {
@@ -50,7 +52,7 @@ function setup(pluginId: string | null = 'yandexDisk') {
 describe('useTrackCapabilities', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    h.pluginCanDownload.mockImplementation(() => true);
+    h.pickDownloadSourcePlugin.mockReturnValue(null);
   });
 
   it('id источника резолвится через pluginIdFromSource', () => {
@@ -63,32 +65,30 @@ describe('useTrackCapabilities', () => {
     const caps = setup(null);
     expect(caps.primaryPluginId.value).toBe('');
     expect(caps.canDownload.value).toBe(false);
-    expect(h.pluginCanDownload).not.toHaveBeenCalled();
   });
 
-  it('обычный файл со скачивающим плагином можно скачать', () => {
+  it('cloud-источник с canDownload плагином можно скачать', () => {
+    h.pickDownloadSourcePlugin.mockReturnValue('yandexDisk');
     const caps = setup();
     expect(caps.canDownload.value).toBe(true);
   });
 
-  it('эфирные плагины не скачиваются', () => {
+  it('плагин без поддержки скачивания даёт false', () => {
+    h.pickDownloadSourcePlugin.mockReturnValue(null);
+    const caps = setup();
+    expect(caps.canDownload.value).toBe(false);
+  });
+
+  it('эфирные плагины помечаются как эфир', () => {
     h.isLiveStream.mockImplementation(() => true);
     const caps = setup();
     expect(caps.isLive.value).toBe(true);
-    expect(caps.canDownload.value).toBe(false);
   });
 
-  it('стриминговые плагины не скачиваются', () => {
+  it('стриминговые плагины помечаются как стриминг', () => {
     h.isStreamingPlugin.mockImplementation(() => true);
     const caps = setup();
     expect(caps.isStreaming.value).toBe(true);
-    expect(caps.canDownload.value).toBe(false);
-  });
-
-  it('плагин без поддержки скачивания даёт false', () => {
-    h.pluginCanDownload.mockImplementation(() => false);
-    const caps = setup();
-    expect(caps.canDownload.value).toBe(false);
   });
 
   it('флаги линейности и эфира читаются из id плагина', () => {

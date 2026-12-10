@@ -95,7 +95,7 @@ async function onFilesSelected(e: Event): Promise<void> {
   try {
     for (const file of files) {
       try {
-        await yandexSelfService.uploadFile(props.folder.urlPath, file.name, file);
+        await yandexSelfService.uploadFile(props.folder.urlPath, file.name, file, { overwrite: true });
         uploaded++;
       } catch (err) {
         logger.warn(`[logii-gallery] upload failed for "${file.name}"`, err);

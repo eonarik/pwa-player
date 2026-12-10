@@ -35,7 +35,7 @@ export function createLibraryCleanup(refs: LibraryRefs, computed: Computed) {
    * - нет ни в одном `folder.trackIds`.
    *
    * `streaming`-source (например, Zvuk) НЕ считается «живым» — такие треки
-   * могут быть кешем от `restoreUnavailable` и удаляться, если больше не нужны.
+   * могут быть кешем от поиска в стримингах и удаляться, если больше не нужны.
    */
   function cleanupOrphanTracks(
     playlists: Record<string, { trackIds: string[] }>,

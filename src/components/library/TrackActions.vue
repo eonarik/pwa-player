@@ -18,6 +18,7 @@ import TrackDownloadItem from './TrackDownloadItem.vue';
 import { useTrackCapabilities } from '@/composables/useTrackCapabilities';
 import { useTrackMetadataActions } from '@/composables/useTrackMetadataActions';
 import { useTrackDownloadAction } from '@/composables/useTrackDownloadAction';
+import { useStreamSearch } from '@/composables/useStreamSearch';
 import { toastService } from '@/services/ui/ToastService';
 import { logger } from '@/utils/logger';
 
@@ -50,6 +51,13 @@ const {
 } = useTrackMetadataActions(track, { isStreaming });
 
 const { isDownloading, isDownloaded, downloadLabel, onDownload } = useTrackDownloadAction(track, libraryTrack);
+
+const { hasStreamingPlugins, openStreamSearch } = useStreamSearch();
+
+function searchInStreams(close: () => void): void {
+  close();
+  openStreamSearch([props.track]);
+}
 
 function removeFromPlaylist(close: () => void): void {
   const playlistId = toPlaylistId(props.playlistId);
@@ -147,6 +155,16 @@ async function runTrackAction(action: PluginTrackAction): Promise<void> {
           :label="downloadLabel"
           @click="onDownload(close)"
         />
+
+        <button
+          v-if="hasStreamingPlugins && !isLive && !isLinear"
+          type="button"
+          class="block w-full px-4 py-2.5 text-left text-sm text-fg transition hover:bg-hover-bg"
+          data-testid="track-action-stream-search"
+          @click="searchInStreams(close)"
+        >
+          Найти в стримингах
+        </button>
 
         <!-- Extension track actions -->
         <template v-if="visibleTrackActions.length > 0">

@@ -1,6 +1,7 @@
 // src/services/download/types.ts
 
 import type { TrackId } from '@/types/ids';
+import type { Track } from '@/types/track';
 
 export interface TrackDownloadState {
   trackId: TrackId;
@@ -36,4 +37,18 @@ export interface SyncReport {
 export interface SelectedIssues {
   onlyLocal: Array<{ pluginId: string; relativePath: string; filename: string }>;
   missing: Array<{ pluginId: string; trackId: TrackId }>;
+}
+
+/**
+ * Статус трека относительно выбранного назначения в `DownloadModal`.
+ * - `ready` - можно скачать/перенести;
+ * - `in-target` - трек уже лежит в выбранной папке;
+ * - `unavailable` - нечего переносить (live-поток, линейный контент).
+ */
+export type DownloadRowStatus = 'ready' | 'in-target' | 'unavailable';
+
+export interface DownloadRow {
+  track: Track;
+  status: DownloadRowStatus;
+  checked: boolean;
 }

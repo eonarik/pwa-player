@@ -8,6 +8,8 @@ import { createActiveDownloads, type ActiveDownloads, type DownloadProgress } fr
 import { downloadTrackInternal } from './single-track';
 import { createBatchRunner, type BatchProgress, type BatchResult } from './batch';
 import { removeDownloaded, scanDownloads } from './manage';
+import { resolveDownloadTarget } from './target';
+import { uploadConflictService } from './uploadConflict';
 
 export type { BatchProgress, BatchResult, DownloadProgress };
 
@@ -69,8 +71,14 @@ class DownloadOrchestrator {
     }
   }
 
-  downloadMany(tracks: Track[]): Promise<BatchResult> {
-    return this.batch.downloadMany(tracks);
+  async downloadMany(tracks: Track[]): Promise<BatchResult> {
+    const { target } = await resolveDownloadTarget();
+    uploadConflictService.beginBatch();
+    try {
+      return await this.batch.downloadMany(tracks, target);
+    } finally {
+      uploadConflictService.endBatch();
+    }
   }
 
   cancelBatch(): void {

@@ -8,6 +8,7 @@ import type {
 } from '../yandexDisk/types';
 import { modalService } from '@/services/ui/ModalService';
 import { cleanDiskPath } from '@/shared/paths';
+import { UploadConflictError } from '@/shared/upload';
 import { apiClient, type AuthProvider } from '@/services/api/ApiClient';
 import { AuthError } from '@/services/api/errors';
 import { logger } from '@/utils/logger';
@@ -262,15 +263,22 @@ export class YandexSelfService implements IYandexService, AuthProvider {
   /**
    * Загружает файл в `parentPath` с именем `fileName`.
    * Ограничение: 30 МБ (клиент + сервер).
+   * 409 — файл уже существует и `overwrite` не запрошен,
    * 413 — слишком большой (сервер), 403 — доступ запрещён.
    */
-  async uploadFile(parentPath: string, fileName: string, file: File): Promise<{ ok: true; path: string }> {
+  async uploadFile(
+    parentPath: string,
+    fileName: string,
+    file: Blob,
+    options?: { overwrite?: boolean },
+  ): Promise<{ ok: true; path: string }> {
     if (file.size > MAX_UPLOAD_BYTES) {
       throw new Error(`Файл «${fileName}» больше 30 МБ`);
     }
 
     const cleanParent = cleanDiskPath(parentPath);
     const params = new URLSearchParams({ path: cleanParent, name: fileName });
+    if (options?.overwrite) params.set('overwrite', '1');
 
     const res = await apiClient.fetch(`${API_URL}/upload?${params.toString()}`, {
       auth: this.id,
@@ -284,7 +292,10 @@ export class YandexSelfService implements IYandexService, AuthProvider {
     }
 
     if (!res.ok) {
-      const err = (await res.json().catch(() => ({}))) as { error?: string };
+      const err = (await res.json().catch(() => ({}))) as { error?: string; exists?: boolean };
+      if (res.status === 409 && err.exists) {
+        throw new UploadConflictError(fileName);
+      }
       throw new Error(err.error || 'Не удалось загрузить файл');
     }
     return res.json() as Promise<{ ok: true; path: string }>;

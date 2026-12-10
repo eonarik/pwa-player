@@ -159,13 +159,17 @@ toggleDislike(track): Promise<boolean>, clear(), flush()
 // State
 (autoFetchMetadata,
   autoDownloadTracks,
+  autoSkipOnError,
   showSource,
   showFiles,
   metadataThreshold,
   searchThreshold,
   playlistMatchThreshold,
   metadataProviderOrder,
-  metadataProviderEnabled);
+  metadataProviderEnabled,
+  sourcePriorityOrder,
+  sourcePriorityEnabled,
+  downloadTarget);
 
 // Actions
 (load(),
@@ -176,10 +180,15 @@ toggleDislike(track): Promise<boolean>, clear(), flush()
   setPlaylistMatchThreshold(value),
   setMetadataProviderOrder(order),
   isMetadataProviderEnabled(id),
-  toggleMetadataProvider(id, enabled));
+  toggleMetadataProvider(id, enabled),
+  setSourcePriorityOrder(order),
+  isSourcePriorityEnabled(id),
+  toggleSourcePriority(id, enabled),
+  setAutoSkipOnError(value),
+  setDownloadTarget({ pluginId, folderId }));
 ```
 
-**Дефолты**: `autoFetchMetadata=true`, `autoDownloadTracks=false`, `showSource=false`, `showFiles=false`, `metadataThreshold=0.75`, `searchThreshold=0.75`, `playlistMatchThreshold=0.75`.
+**Дефолты**: `autoFetchMetadata=true`, `autoDownloadTracks=false`, `autoSkipOnError=true`, `showSource=false`, `showFiles=false`, `metadataThreshold=0.75`, `searchThreshold=0.75`, `playlistMatchThreshold=0.75`.
 
 **`load()` идемпотентен** (`isLoaded` флаг). Читает из `localStorage` ключ `player:uiSettings`. Побочный эффект: одноразовое потребление legacy-ключа `zvuk:fetchMetadata`.
 
@@ -190,6 +199,12 @@ toggleDislike(track): Promise<boolean>, clear(), flush()
 **`toggleMetadataProvider(id, enabled)`**: `enabled = true` → **удаляет ключ** из `metadataProviderEnabled`; `enabled = false` → ставит `false`.
 
 **Default `metadataProviderOrder`** — built-in (`itunes`, `deezer`) + плагины с `metadataPriority` (по возрастанию).
+
+**`sourcePriorityOrder`** — порядок источников воспроизведения (drag-список в настройках). По умолчанию только плагины с `sourcePriority`, по возрастанию. **`sourcePriorityEnabled`** — `Record<string, boolean>`, отсутствие ключа = «включён». Если порядок выключен целиком, `sortSourcesForPlayback` возвращает источники как есть.
+
+**`autoSkipOnError`** — автоматически переходить к следующему треку при ошибке воспроизведения (по умолчанию `true`).
+
+**`downloadTarget`** — куда кладутся скачанные/перенесённые файлы: `{ pluginId: null, folderId: null }` — локальная папка downloadSpace, иначе папка облачного плагина с `uploadFile`. Резолвится в `DownloadTarget` через `resolveDownloadTarget()` (см. `docs/plugins.md`).
 
 Схема хранения в `./schema.ts`: санитайзеры, миграции, дефолты.
 
