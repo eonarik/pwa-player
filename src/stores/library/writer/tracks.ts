@@ -11,7 +11,7 @@ type LibraryStore = ReturnType<typeof useLibraryStore>;
 
 function syncFolderTrackIds(s: LibraryStore, track: Track, action: 'add' | 'remove'): void {
   for (const source of track.sources) {
-    if (!isFolderSource(source)) continue;
+    if (!isFolderSource(source) || !source.folderId) continue;
     const folder = s.folders[source.folderId];
     if (!folder) continue;
 
@@ -55,21 +55,22 @@ function linkTracksToFolders(s: LibraryStore, tracks: Track[]): void {
 
   for (const track of tracks) {
     for (const source of track.sources) {
-      if (!isFolderSource(source)) continue;
+      if (!isFolderSource(source) || !source.folderId) continue;
+      const sourceFolderId = source.folderId;
 
-      const folder = s.folders[source.folderId];
+      const folder = s.folders[sourceFolderId];
       if (!folder) continue;
 
-      let seen = members.get(source.folderId);
+      let seen = members.get(sourceFolderId);
       if (!seen) {
         seen = new Set(folder.trackIds);
-        members.set(source.folderId, seen);
-        nextTrackIds.set(source.folderId, [...folder.trackIds]);
+        members.set(sourceFolderId, seen);
+        nextTrackIds.set(sourceFolderId, [...folder.trackIds]);
       }
 
       if (seen.has(track.id)) continue;
       seen.add(track.id);
-      nextTrackIds.get(source.folderId)?.push(track.id);
+      nextTrackIds.get(sourceFolderId)?.push(track.id);
     }
   }
 

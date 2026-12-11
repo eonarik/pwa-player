@@ -47,16 +47,38 @@ export interface PluginFolderView {
   props?: (urlPath: string) => Record<string, unknown>;
 }
 
+/** Контракт событий кастомной home-карточки (диспетчер слушает эти имена). */
+export type PluginHomeCardEvent = 'open' | 'open-local' | 'connect' | 'disconnect' | 'open-settings';
+
+/**
+ * Контракт props кастомной home-карточки: компонент принимает те же поля,
+ * что стандартный PluginCard (plugin/isOffline/isOpening/isChecking/
+ * sessionStatus/isBusy). Типы объявляются в самом компоненте (см.
+ * DisplayPlugin/SessionStatus в usePluginsList), чтобы не создавать цикл
+ * types.ts <-> usePluginsList.
+ */
+
+/** Ленивая загрузка кастомной карточки плагина на главной. */
+export type PluginHomeCardLoader = () => Promise<{ default: Component }>;
+
 export interface PluginExtension {
   menuItems?: PluginMenuItem[];
   routes?: RouteRecordRaw[];
-  getSettings?: () => PluginSettingsSchema | Promise<PluginSettingsSchema>;
+  /** Схема настроек плагина. Заменяет PluginManifest.getSettings. */
+  getSettings?: () => Promise<import('./settingsTypes').PluginSettingsSchema>;
+  /** Коллекционные действия (Добавить в плейлист и т.п.). */
   collectionActions?: PluginCollectionAction[];
+  /** Кастомные маршруты папок (SoundGrid и т.п.). */
   folderViews?: PluginFolderView[];
-  /** Кастомные действия в шапке папки. */
+  /** Кастомные действия для контекстного меню папки. */
   folderActions?: PluginFolderAction[];
-  /** Действия над треками (rename, delete, move из плагина). */
+  /** Кастомные действия для контекстного меню трека. */
   trackActions?: PluginTrackAction[];
+  /**
+   * Кастомная карточка на главной. Заменяет стандартный вид карточки
+   * (статус и действия), плагин сам решает свои статусы и кнопки.
+   */
+  homeCard?: PluginHomeCardLoader;
 }
 
 export interface PluginManifestOptions {
@@ -254,6 +276,22 @@ export interface LibrarySource {
   fetchAudioBlob?(candidate: SearchCandidate): Promise<Blob | null>;
 
   applyCandidate?(trackId: TrackId, extMetadata: Record<string, unknown>): void | Promise<void>;
+
+  /**
+   * Принимает файл в указанную папку плагина (облако).
+   * Реализуется плагинами, которые могут принимать файлы (Диск, Логии).
+   * Возвращает client path файла в облаке (например, '/Music/song.mp3').
+   *
+   * `UploadConflictError` бросается, если файл уже существует и
+   * `options.overwrite` не запрошен.
+   */
+  uploadFile?(
+    context: PluginContext,
+    parentPath: string,
+    fileName: string,
+    blob: Blob,
+    options?: { overwrite?: boolean },
+  ): Promise<{ path: string }>;
 
   buildFileUrl?(context: PluginContext, remotePath: string): Promise<string | null>;
 }

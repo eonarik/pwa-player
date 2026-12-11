@@ -41,6 +41,11 @@ function onDisconnect(row: { manifest: PluginManifest }) {
   void disconnectPlugin(row);
 }
 
+// Кастомная карточка просит открыть её настройки (секция плагинов).
+function onOpenSettings() {
+  void router.push({ path: '/settings', hash: '#plugins' });
+}
+
 /**
  * Кому принадлежит OAuth-возврат `/?auth=ok`.
  *
@@ -104,6 +109,7 @@ onMounted(async () => {
           @open-local="onOpenLocal(row)"
           @connect="onConnect(row)"
           @disconnect="onDisconnect(row)"
+          @open-settings="onOpenSettings"
         />
       </div>
     </div>

@@ -41,8 +41,8 @@ function onSelect(): void {
     <div
       class="flex w-full items-center gap-2 rounded-btn py-2 pr-3 text-left text-sm transition"
       :class="[
-        isSelected ? 'bg-active/10 text-active' : '',
-        isDisabled ? 'cursor-not-allowed text-fg-subtle' : 'cursor-pointer hover:bg-hover-bg',
+        isSelected ? 'bg-active/10 text-active' : 'hover:bg-hover-bg/50',
+        isDisabled ? 'cursor-not-allowed text-fg-subtle' : 'cursor-pointer',
       ]"
       :style="{ paddingLeft: `${depth * 20 + 8}px` }"
       :data-testid="`move-picker-folder-${node.folder.id}`"

@@ -11,16 +11,40 @@ export interface SearchStreamsResult {
   error?: string;
 }
 
+/** Доступный стриминговый плагин для UI-выбора. */
+export interface StreamingPluginInfo {
+  id: string;
+  name: string;
+  icon: string;
+}
+
 /**
- * Ищет треки во всех активных плагинах, реализующих `searchTracks`.
+ * Список стриминговых плагинов, доступных для поиска:
+ * включённые, активированные и реализующие контракт `isStreaming`.
+ * Ядро не знает конкретных плагинов.
+ */
+export function getStreamingPlugins(): StreamingPluginInfo[] {
+  return getPlugins()
+    .filter((m) => m.enabled && isPluginActivated(m.id) && m.isStreaming)
+    .map((m) => ({ id: m.id, name: m.name, icon: m.icon }));
+}
+
+/**
+ * Ищет треки в активных плагинах, реализующих `searchTracks`.
  * Ядро не знает конкретных плагинов — опрашивает реестр по контракту.
  * Ошибка одного плагина не прерывает поиск в остальных.
+ *
+ * @param query     поисковая строка
+ * @param pluginIds опциональный фильтр по id плагинов; пусто — все стриминги
  */
-export async function searchStreams(query: string): Promise<SearchStreamsResult[]> {
+export async function searchStreams(query: string, pluginIds?: string[]): Promise<SearchStreamsResult[]> {
   const trimmed = query.trim();
   if (!trimmed) return [];
 
-  const plugins = getPlugins().filter((m) => m.enabled && isPluginActivated(m.id) && m.isStreaming);
+  const allowed = pluginIds ? new Set(pluginIds) : null;
+  const plugins = getPlugins().filter(
+    (m) => m.enabled && isPluginActivated(m.id) && m.isStreaming && (!allowed || allowed.has(m.id)),
+  );
 
   const results = await Promise.all(
     plugins.map(async (manifest): Promise<SearchStreamsResult | null> => {

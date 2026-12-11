@@ -1,6 +1,6 @@
 // server/src/plugins/yandex/routes.js
 
-import { Router } from 'express';
+import express, { Router } from 'express';
 import { requireSession } from '../../core/index.js';
 import { YandexApiError } from '../../shared/errors.js';
 import {
@@ -12,12 +12,17 @@ import {
   yandexCreateFolder,
   yandexDeleteResource,
   yandexMoveResource,
+  yandexGetUploadUrl,
 } from '../../shared/yandexApi.js';
 import { resolveDiskPath, toClientPath } from './service.js';
 import { isAudioFile } from '../../shared/audio.js';
+import { logger } from '../../shared/logger.js';
 
 export const yandexRoutes = Router();
 yandexRoutes.use(requireSession);
+
+// 30 МБ + запас на заголовки. express.raw парсит body в Buffer.
+const uploadMiddleware = express.raw({ type: '*/*', limit: '35mb' });
 
 // Кеш реального пути папки приложения на Диске.
 let appRealRoot = null;
@@ -252,6 +257,71 @@ yandexRoutes.post('/move', async (req, res, next) => {
     }
     if (err.status === 404) {
       res.status(404).json({ error: 'Ресурс не найден' });
+      return;
+    }
+    next(err);
+  }
+});
+
+/**
+ * PUT /upload?path=<parentClientPath>&name=<fileName>&overwrite=<0|1>
+ * body: raw (audio/*), ≤ 35 МБ.
+ *
+ * Конфликт имён решается на сервере: без overwrite существующий файл
+ * возвращает 409 { exists: true }, клиент предлагает перезаписать или
+ * переименовать. Правило Яндекс.Диска (молчаливая перезапись) наружу не течёт.
+ */
+yandexRoutes.put('/upload', uploadMiddleware, async (req, res, next) => {
+  const rawParent = typeof req.query.path === 'string' ? req.query.path : '/';
+  const name = typeof req.query.name === 'string' ? req.query.name : '';
+  const overwrite = req.query.overwrite === '1' || req.query.overwrite === 'true';
+
+  if (!name || /[/\\]/.test(name)) {
+    res.status(400).json({ error: 'name is required' });
+    return;
+  }
+  if (!Buffer.isBuffer(req.body)) {
+    res.status(400).json({ error: 'Invalid body' });
+    return;
+  }
+
+  try {
+    const parentPath = resolveDiskPath(rawParent);
+    const fullPath = `${parentPath}${parentPath.endsWith('/') ? '' : '/'}${name}`;
+
+    if (!overwrite) {
+      const exists = await yandexResourceMeta(req.user.accessToken, fullPath).then(
+        () => true,
+        (err) => {
+          if (err.status === 404) return false;
+          throw err;
+        },
+      );
+      if (exists) {
+        res.status(409).json({ error: 'Файл с таким именем уже существует', exists: true });
+        return;
+      }
+    }
+
+    const uploadMeta = await yandexGetUploadUrl(req.user.accessToken, fullPath);
+    const putResponse = await fetch(uploadMeta.href, {
+      method: 'PUT',
+      body: req.body,
+      headers: {
+        'Content-Type': req.headers['content-type'] || 'audio/mpeg',
+      },
+    });
+
+    if (!putResponse.ok) {
+      res.status(putResponse.status).json({ error: `Upload failed: ${putResponse.status}` });
+      return;
+    }
+
+    res.json({ ok: true, path: toClientPath(fullPath) });
+  } catch (err) {
+    if (err instanceof YandexApiError) {
+      const status = Number.isFinite(err.status) ? err.status : 500;
+      res.status(status).json({ error: err.message });
       return;
     }
     next(err);

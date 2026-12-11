@@ -15,7 +15,7 @@ const props = withDefaults(
   { width: 256, fullWidth: false, align: 'right' },
 );
 
-const { isOpen, setTriggerRef, position, toggle, close } = useMenu({
+const { isOpen, setTriggerRef, dropdownStyle, toggle, close } = useMenu({
   width: props.width,
   fullWidth: props.fullWidth,
   align: props.align,
@@ -30,12 +30,8 @@ defineExpose({ close });
   <Teleport to="body">
     <div
       v-if="isOpen"
-      class="fixed z-[200] overflow-hidden bg-bg-elevated shadow-lg radio-shadow-elevated"
-      :style="{
-        top: `${position.top}px`,
-        left: `${position.left}px`,
-        width: position.width !== null ? `${position.width}px` : `${width}px`,
-      }"
+      class="fixed z-[200] overflow-y-auto bg-bg-elevated shadow-lg radio-shadow-elevated border border-hover-bg/70 rounded-md"
+      :style="dropdownStyle"
       @click.stop
     >
       <slot :close="close" />

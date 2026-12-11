@@ -76,7 +76,7 @@ async function onFilesSelected(e: Event): Promise<void> {
   try {
     for (const file of files) {
       try {
-        await yandexSelfService.uploadFile(props.folder.urlPath, file.name, file);
+        await yandexSelfService.uploadFile(props.folder.urlPath, file.name, file, { overwrite: true });
         uploaded++;
       } catch (err) {
         logger.warn(`[logii] upload failed for "${file.name}"`, err);
@@ -144,7 +144,7 @@ async function uploadBlobToFolder(fileName: string, blob: Blob): Promise<void> {
   if (!props.folder.urlPath) return;
 
   const file = new File([blob], fileName, { type: 'audio/mpeg' });
-  await yandexSelfService.uploadFile(props.folder.urlPath, fileName, file);
+  await yandexSelfService.uploadFile(props.folder.urlPath, fileName, file, { overwrite: true });
 
   // Rescan folder to pick up the new track
   const plugin = await loadPlugin('yandex-self');

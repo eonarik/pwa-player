@@ -3,7 +3,7 @@
 import { computed, type Ref } from 'vue';
 import { downloadOrchestrator } from '@/services/download/DownloadOrchestrator';
 import { downloadSpaceService } from '@/services/download/DownloadSpaceService';
-import { pluginCanDownload } from '@/plugins/registry';
+import { selectDownloadable } from '@/services/download/batch';
 import { toastService } from '@/services/ui/ToastService';
 import { hasLocalSource } from '@/services/library/selectors';
 import type { Track } from '@/types/track';
@@ -13,12 +13,8 @@ export function useBatchDownload(tracks: Ref<Track[]>) {
   const isDownloading = computed(() => downloadOrchestrator.isBatchDownloading.value);
   const progress = computed(() => downloadOrchestrator.batchProgress.value);
 
-  const downloadableTracks = computed(() =>
-    tracks.value.filter((t) => {
-      const pluginId = t.sources[0]?.pluginId;
-      return pluginId ? pluginCanDownload(pluginId) : false;
-    }),
-  );
+  // Тот же критерий, что у батча оркестратора: cloud-источник плагина с canDownload.
+  const downloadableTracks = computed(() => selectDownloadable(tracks.value));
 
   const hasDownloadable = computed(() => downloadableTracks.value.length > 0);
 

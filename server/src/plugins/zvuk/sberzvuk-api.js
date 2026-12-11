@@ -1,6 +1,7 @@
 // server/src/plugins/zvuk/sberzvuk-api.js
 
 import axios from 'axios';
+import { logger } from '../../shared/logger.js';
 import { QUERIES } from './graphql-queries.js';
 
 export var Quality;

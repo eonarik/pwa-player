@@ -8,7 +8,7 @@ import Checkbox from '@/components/atoms/Checkbox.vue';
 import IconButton from '@/components/atoms/IconButton.vue';
 
 const uiSettings = useUiSettingsStore();
-const { showSource, showFiles, autoFetchMetadata, autoDownloadTracks } = storeToRefs(uiSettings);
+const { showSource, showFiles, autoFetchMetadata } = storeToRefs(uiSettings);
 </script>
 
 <template>
@@ -26,9 +26,6 @@ const { showSource, showFiles, autoFetchMetadata, autoDownloadTracks } = storeTo
         </div>
         <div class="px-4">
           <Checkbox v-model="autoFetchMetadata" label="Автопоиск метаданных" />
-        </div>
-        <div class="px-4">
-          <Checkbox v-model="autoDownloadTracks" label="Автоскачивание" />
         </div>
         <div class="px-4">
           <Checkbox v-model="showFiles" label="Показать файлы" />

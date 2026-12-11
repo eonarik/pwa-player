@@ -16,7 +16,11 @@ interface TrackSourceBase {
 export interface LocalTrackSource extends TrackSourceBase {
   kind: 'local';
   handle: FileSystemFileHandle;
-  folderId: FolderId;
+  /**
+   * Папка-источник (облако, из которого скачан файл). Отсутствует у офлайн-копий
+   * стриминговых треков: файл лежит в downloadSpace, но папки облака у него нет.
+   */
+  folderId?: FolderId;
   relativePath?: string;
 }
 

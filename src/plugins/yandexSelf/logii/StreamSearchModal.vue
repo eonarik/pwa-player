@@ -2,10 +2,18 @@
 
 <script setup lang="ts">
 import { ref, computed } from 'vue';
-import { searchStreams, fetchCandidateAudio, candidateFileName, type SearchStreamsResult } from '@/plugins/searchStreams';
+import {
+  searchStreams,
+  fetchCandidateAudio,
+  candidateFileName,
+  getStreamingPlugins,
+  type SearchStreamsResult,
+  type StreamingPluginInfo,
+} from '@/plugins/searchStreams';
 import type { SearchCandidate } from '@/plugins/types';
 import Icon from '@/components/atoms/Icon.vue';
 import Spinner from '@/components/atoms/Spinner.vue';
+import StreamingPluginPicker from '@/components/ui/StreamingPluginPicker.vue';
 import { toastService } from '@/services/ui/ToastService';
 import { logger } from '@/utils/logger';
 
@@ -28,6 +36,9 @@ const isDownloading = ref(false);
 const results = ref<SearchStreamsResult[]>([]);
 const searched = ref(false);
 
+const streamingPlugins = ref<StreamingPluginInfo[]>(getStreamingPlugins());
+const selectedPlugins = ref<string[]>(streamingPlugins.value.map((p) => p.id));
+
 const candidates = computed(() => {
   const all: Array<SearchCandidate & { pluginName: string }> = [];
   for (const r of results.value) {
@@ -39,14 +50,17 @@ const candidates = computed(() => {
 });
 
 const hasResults = computed(() => candidates.value.length > 0);
-const canSearch = computed(() => query.value.trim().length > 0 && !isSearching.value);
+const hasStreamingPlugins = computed(() => streamingPlugins.value.length > 0);
+const canSearch = computed(
+  () => query.value.trim().length > 0 && selectedPlugins.value.length > 0 && !isSearching.value,
+);
 
 async function doSearch(): Promise<void> {
   if (!canSearch.value) return;
   isSearching.value = true;
   searched.value = true;
   try {
-    results.value = await searchStreams(query.value);
+    results.value = await searchStreams(query.value, selectedPlugins.value);
   } catch (err) {
     logger.error('[logii] stream search failed', err);
     toastService.error('Поиск не удался');
@@ -118,6 +132,12 @@ function onKeydown(e: KeyboardEvent): void {
     </div>
 
     <div class="flex flex-col gap-3">
+      <div v-if="hasStreamingPlugins" class="flex flex-col gap-1">
+        <span class="text-xs text-fg-muted">Где искать</span>
+        <StreamingPluginPicker v-model="selectedPlugins" :plugins="streamingPlugins" />
+      </div>
+      <p v-else class="text-xs text-fg-muted">Нет доступных стриминговых сервисов.</p>
+
       <div class="flex gap-2">
         <input
           v-model="query"

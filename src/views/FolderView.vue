@@ -14,6 +14,7 @@ import { useMetadataSearch } from '@/composables/useMetadataSearch';
 import { isScanning as isFolderScanning } from '@/utils/folderStatus';
 import { toastService } from '@/services/ui/ToastService';
 import { getFileHandler } from '@/services/files/FileHandlerRegistry';
+import { isAudioFile } from '@/shared/audioExtensions';
 import FolderHeader from './folder/FolderHeader.vue';
 import FolderFilters from './folder/FolderFilters.vue';
 import FolderContent from './folder/FolderContent.vue';
@@ -74,7 +75,9 @@ const hasFolders = computed(() => currentSubfolders.value.length > 0);
 const allFiles = computed<FolderFile[]>(() => {
   const folder = currentFolder.value;
   if (!folder) return [];
-  return folder.files || [];
+  // Аудио уже показано в секции «Треки». Плагины (например, Логии) дублируют
+  // аудио в files для детекции изменений, но в списке файлов его выводить не нужно.
+  return (folder.files || []).filter((f) => !isAudioFile(f.name));
 });
 
 const hasFiles = computed(() => allFiles.value.length > 0);

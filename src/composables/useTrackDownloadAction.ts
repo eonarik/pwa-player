@@ -1,10 +1,13 @@
 // src/composables/useTrackDownloadAction.ts
 
-import { computed, type ComputedRef, type Ref } from 'vue';
+import { computed, ref, watch, type ComputedRef, type Ref } from 'vue';
 import { downloadOrchestrator } from '@/services/download/DownloadOrchestrator';
 import { downloadSpaceService } from '@/services/download/DownloadSpaceService';
 import { DownloadError } from '@/services/download/types';
+import { resolveDownloadTarget, type DownloadTarget } from '@/services/download/target';
 import { hasLocalSource } from '@/services/library/selectors';
+import { pluginIdFromSource } from '@/plugins/registry';
+import { useUiSettingsStore } from '@/stores/uiSettings';
 import { toastService } from '@/services/ui/ToastService';
 import type { Track } from '@/types/track';
 import { logger } from '@/utils/logger';
@@ -12,8 +15,22 @@ import { logger } from '@/utils/logger';
 /**
  * Пункт меню «Скачать / Отменить / Удалить с устройства»: один переключатель
  * состояний вместо трёх разрозненных веток в компоненте.
+ *
+ * «Скачано» считается относительно выбранного назначения: для локального это
+ * локальный файл, для облачного — cloud-source в папке назначения.
  */
 export function useTrackDownloadAction(track: Ref<Track>, libraryTrack: ComputedRef<Track | null>) {
+  const uiSettings = useUiSettingsStore();
+  const target = ref<DownloadTarget>({ kind: 'local' });
+
+  watch(
+    () => `${uiSettings.downloadTarget.pluginId ?? 'local'}|${uiSettings.downloadTarget.folderId ?? ''}`,
+    async () => {
+      target.value = (await resolveDownloadTarget()).target;
+    },
+    { immediate: true },
+  );
+
   const isDownloading = computed(() => downloadOrchestrator.isDownloading(track.value.id));
 
   /** Процент загрузки или null, если знаменателя нет / загрузка не идёт. */
@@ -24,10 +41,19 @@ export function useTrackDownloadAction(track: Ref<Track>, libraryTrack: Computed
     return Math.round((p.written / p.total) * 100);
   });
 
-  /** Файл уже лежит на устройстве. */
+  /** Файл уже лежит там, куда мы его качаем. */
   const isDownloaded = computed(() => {
     const t = libraryTrack.value;
-    return t ? hasLocalSource(t) : false;
+    if (!t) return false;
+    if (target.value.kind === 'local') return hasLocalSource(t);
+
+    const cloudTarget = target.value;
+    return t.sources.some(
+      (s) =>
+        s.kind === 'cloud' &&
+        pluginIdFromSource(s.pluginId) === cloudTarget.pluginId &&
+        s.folderId === cloudTarget.folderId,
+    );
   });
 
   const downloadLabel = computed(() => {
@@ -38,7 +64,8 @@ export function useTrackDownloadAction(track: Ref<Track>, libraryTrack: Computed
     }
     const t = libraryTrack.value;
     if (!t) return 'Скачать';
-    return isDownloaded.value ? 'Удалить с устройства' : 'Скачать';
+    if (!isDownloaded.value) return 'Скачать';
+    return target.value.kind === 'local' ? 'Удалить с устройства' : 'Уже в папке назначения';
   });
 
   async function onDownload(close: () => void): Promise<void> {
@@ -52,6 +79,10 @@ export function useTrackDownloadAction(track: Ref<Track>, libraryTrack: Computed
     }
 
     if (isDownloaded.value) {
+      if (target.value.kind !== 'local') {
+        toastService.info('Файл уже в папке назначения');
+        return;
+      }
       try {
         await downloadOrchestrator.removeDownloaded(t);
         toastService.success('Файл удалён с устройства');
@@ -63,7 +94,7 @@ export function useTrackDownloadAction(track: Ref<Track>, libraryTrack: Computed
     }
 
     try {
-      if (!downloadSpaceService.hasSpace.value) {
+      if (target.value.kind === 'local' && !downloadSpaceService.hasSpace.value) {
         const ok = await downloadSpaceService.pickSpace();
         if (!ok) return;
       }

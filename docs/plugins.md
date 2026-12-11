@@ -64,6 +64,15 @@ interface LibrarySource {
   searchTracks?(query: string): Promise<SearchCandidate[]>;
   fetchAudioBlob?(candidate: SearchCandidate): Promise<Blob | null>;
 
+  // Опциональные: приём файлов в облачную папку
+  uploadFile?(
+    ctx: PluginContext,
+    parentPath: string,
+    fileName: string,
+    blob: Blob,
+    opts?: { overwrite?: boolean },
+  ): Promise<{ path: string }>;
+
   // Опциональные: авторизация
   handleAuthCallback?(): Promise<boolean>;
   buildFileUrl?(ctx: PluginContext, remotePath: string): Promise<string | null>;
@@ -251,6 +260,7 @@ interface ModalOptions {
 - `pluginCanDownload(source)`, `isLiveStream(pluginId)`, `getContentKind(pluginId)`, `isLinearContent(pluginId)`, `isStreamingPlugin(pluginId)`.
 - `isPluginActivated(id)` — `true`, если `!requiresActivation` или `localStorage['plugin-activated:' + id] === 'true'`.
 - `activatePluginByCode(code)` — перебирает `requiresActivation`-плагины, сверяет `activationCode`, пишет `plugin-activated:<id>`. Возвращает id или `null`.
+- `getUploadCapablePlugins(): Promise<PluginManifest[]>` — включённые, активированные и **доступные** плагины с `uploadFile`: `source.isAvailable()` и `!isPluginDisconnected(id)`. Недоступный (не подключённый) плагин в назначения скачивания не попадает.
 
 Манифесты загружаются через `import.meta.glob('./*/manifest.ts', { eager: true })`. Плагин с `enabled: false` не регистрируется.
 
@@ -270,9 +280,45 @@ interface ModalOptions {
 
 ### `src/plugins/searchStreams.ts`
 
-- `searchStreams(query): Promise<SearchStreamsResult[]>` — опрашивает все плагины с `isStreaming: true` (и активированные). Ошибка одного не прерывает остальных.
+- `getStreamingPlugins()` — включённые, активированные плагины с `isStreaming`.
+- `searchStreams(query, pluginIds?)` — опрашивает плагины с `isStreaming` (опционально только `pluginIds`). Ошибка одного не прерывает остальных.
 - `fetchCandidateAudio(candidate): Promise<Blob | null>` — через `plugin.fetchAudioBlob`. Бросает, если плагин не реализует.
 - `candidateFileName(candidate, takenNames)` — санитизация + дедуп, формат `"{artist} - {title}.mp3"`.
+
+## Назначение скачивания
+
+Ядро не знает конкретных плагинов: назначение задаётся настройкой
+`uiSettings.downloadTarget = { pluginId: string | null; folderId: string | null }`
+(`null` — локальная папка downloadSpace).
+
+`src/services/download/target.ts` резолвит её в `DownloadTarget`:
+
+- `{ kind: 'local' }` — офлайн-кэш, отдельный адаптер (downloadSpace).
+- `{ kind: 'cloud'; pluginId; folderId; parentPath; folderName }` — папка плагина,
+  реализующего контракт `uploadFile`. Если папка исчезла или плагин больше не
+  принимает файлы, резолвер откатывается на `local` с `fallbackReason`.
+
+Один путь для всех функционалов скачивания: получить байты (cloud `downloadTrack`,
+стриминг `fetchAudioBlob`, локальный `File`) → положить в назначение
+(`downloadTrack(targetDir)` либо `uploadFile(ctx, parentPath, fileName, blob)`).
+Конфликт имени сервер сообщает как `UploadConflictError`; пользователь выбирает
+«Перезаписать / Переименовать / Отмена» (`uploadConflictService`).
+Успешная загрузка добавляет `CloudTrackSource` с `folderId` папки назначения.
+
+### Пикер назначения (`DownloadDestinationPicker`)
+
+Используется в `SettingsGeneral` и `DownloadModal`, состояние только через
+`v-model` на `DownloadTargetSetting`.
+
+- Список источников строится из `getUploadCapablePlugins()` (уже фильтрует
+  недоступные плагины) и атома `SelectMenu.vue` - без нативного `select`.
+- Если источник один (только локальная папка) - рендерится текст, а не селект.
+- Cloud-источник всегда получает назначением **корневую** папку плагина
+  (`parentId === null`): при выборе из списка и при монтировании, если
+  сохранённая папка отсутствует или принадлежит другому плагину.
+- Выбор `local` при невыбранной downloadSpace сразу открывает системный
+  выбор папки; выбор cloud-источника кнопку «Выбрать» не меняет - она
+  остаётся и открывает `FolderTreePicker` этого плагина.
 
 ### `src/plugins/context.ts` + `contextDeps.ts`
 

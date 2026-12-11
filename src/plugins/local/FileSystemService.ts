@@ -14,6 +14,15 @@ const HANDLES_KEY = 'player:directoryHandles';
 
 export type PermissionMode = 'read' | 'readwrite';
 
+/** Результат единой операции "выбрать и добавить папку". */
+export type AddFolderStatus = 'added' | 'duplicate' | 'cancelled';
+
+/** Исход операции pickAndAddFolder: статус + имя выбранной папки (null при отмене). */
+export interface PickAndAddFolderOutcome {
+  status: AddFolderStatus;
+  name: string | null;
+}
+
 export class FileSystemService {
   private static instance: FileSystemService | null = null;
 
@@ -73,6 +82,18 @@ export class FileSystemService {
     return true;
   }
 
+   /**
+    * Единая точка добавления папки локального плагина: выбор через системный
+    * диалог и сохранение хендла. Используется и при подключении с главной,
+    * и при добавлении папки из настроек, чтобы оба входа вели себя одинаково.
+    */
+   async pickAndAddFolder(): Promise<PickAndAddFolderOutcome> {
+     const handle = await this.pickDirectory();
+     if (!handle) return { status: 'cancelled', name: null };
+     const added = await this.addHandle(handle);
+     return added ? { status: 'added', name: handle.name } : { status: 'duplicate', name: handle.name };
+   }
+
   async removeHandle(name: string): Promise<void> {
     const handles = await this.getHandles();
     const filtered = handles.filter((h) => h.name !== name);
@@ -99,11 +120,22 @@ export class FileSystemService {
     }
   }
 
+  /**
+   * Рекурсивно обходит корень handle. rootPath задаёт urlPath самого корня (имя
+   * папки хендла), чтобы пути разных хендлов не пересекались в folderMap.
+   * parentFolderId — родитель корня-хендла (виртуальный корень local). По умолчанию
+   * null, что даёт самостоятельный корень (обратно совместимо с одиночным хендлом).
+   * includeRoot: false — не создавать folder-запись для корня, а раскрыть его
+   * содержимое напрямую в parentFolderId (для безымянных хендлов, например OPFS root).
+   */
   async collectLibrary(
     rootHandle: FileSystemDirectoryHandle,
     rootFolderId: FolderId,
     folderMap: Record<string, string>,
     onProgress?: (folders: number, tracks: number) => void,
+    rootPath = '',
+    parentFolderId: FolderId | null = null,
+    opts?: { includeRoot?: boolean },
   ): Promise<{ snapshot: PluginSnapshot; newFolderMap: Record<string, string> }> {
     const folders: PluginFolderPayload[] = [];
     const tracks: PluginTrackPayload[] = [];
@@ -115,7 +147,8 @@ export class FileSystemService {
       path: string,
     ): Promise<FolderId> => {
       const existingId = newFolderMap[path];
-      const folderId: FolderId = existingId ? (existingId as FolderId) : path === '' ? rootFolderId : newFolderId();
+      const folderId: FolderId =
+        existingId ? (existingId as FolderId) : path === rootPath ? rootFolderId : newFolderId();
       newFolderMap[path] = folderId;
 
       const fileEntries: FileSystemFileHandle[] = [];
@@ -136,21 +169,24 @@ export class FileSystemService {
 
       const coverFile = fileEntries.length > 0 ? await findCoverInDirectory(handle) : null;
 
-      folders.push({
-        id: folderId,
-        parentId,
-        name: handle.name,
-        urlPath: path,
-        scanState: 'scanned',
-      });
+      const isRoot = path === rootPath;
+      // Безымянный хендл (OPFS root) не создаёт свою папку: его содержимое
+      // принадлежит переданному родителю (виртуальному корню).
+      if (!(isRoot && opts?.includeRoot === false)) {
+        folders.push({
+          id: folderId,
+          parentId,
+          name: handle.name,
+          urlPath: path,
+          scanState: 'scanned',
+        });
+      }
 
       for (const fileHandle of fileEntries) {
         const file = await fileHandle.getFile();
         const parentFolder = path.split('/').filter(Boolean).pop();
         const guessed = guessMetadataFromFilename(file.name, parentFolder);
         const coverUrl = coverFile ? URL.createObjectURL(coverFile) : null;
-
-        // ЛОГИРУЕМ КАЖДЫЙ НАЙДЕННЫЙ ТРЕК
 
         tracks.push({
           artist: guessed.artist,
@@ -180,9 +216,7 @@ export class FileSystemService {
       return folderId;
     };
 
-    await walk(rootHandle, null, '');
-
-    // ЛОГИРУЕМ ИТОГ
+    await walk(rootHandle, parentFolderId, rootPath);
 
     return {
       snapshot: { folders, tracks },

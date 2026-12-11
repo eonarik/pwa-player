@@ -2,6 +2,9 @@
 
 import { ref, shallowRef, type Ref } from 'vue';
 import type { Track } from '@/types/track';
+import { pluginIdFromSource } from '@/plugins/registry';
+import { pickDownloadSource, pickTransferSource } from './transfer';
+import type { DownloadTarget } from './target';
 
 export interface BatchResult {
   succeeded: number;
@@ -21,14 +24,54 @@ export interface BatchProgress {
 export type DownloadOne = (track: Track, signal: AbortSignal) => Promise<void>;
 
 /**
- * Треки, подлежащие скачиванию: есть cloud-источник и ещё нет локального.
- * Уже скачанные и «не скачиваемые» (например, только streaming) — пропускаем.
+ * Трек уже лежит в назначении: локальный файл либо cloud-источник этой же
+ * папки того же плагина. Используется и для фильтрации батча, и для статуса
+ * трека в UI (`DownloadModal`), чтобы они не разъезжались.
  */
-export function selectDownloadable(tracks: Track[]): Track[] {
-  return tracks.filter((track) => {
-    const hasLocal = track.sources.some((s) => s.kind === 'local');
-    return !hasLocal && track.sources.some((s) => s.kind === 'cloud');
-  });
+export function isInTarget(track: Track, target: DownloadTarget): boolean {
+  if (target.kind === 'local') {
+    return track.sources.some((s) => s.kind === 'local');
+  }
+  return track.sources.some(
+    (s) =>
+      s.kind === 'cloud' &&
+      pluginIdFromSource(s.pluginId) === target.pluginId &&
+      s.folderId === target.folderId,
+  );
+}
+
+/** Есть ли у трека источник, скачиваемый его плагином (cloud-источник с canDownload). */
+export function pickDownloadSourcePlugin(track: Track): string | null {
+  return pickDownloadSource(track)?.pluginId ?? null;
+}
+
+/** Есть ли переносимый источник байтов (cloud|local, без стрима). */
+export function hasTransferableSource(track: Track): boolean {
+  return pickTransferSource(track) !== null;
+}
+
+/**
+ * Есть ли у трека источник байтов для данного назначения:
+ * - локальная папка: cloud-источник плагина с `canDownload`;
+ * - облачная папка: переносимый файл (cloud|local).
+ */
+export function hasDownloadSource(track: Track, target: DownloadTarget): boolean {
+  return target.kind === 'local' ? pickDownloadSourcePlugin(track) !== null : hasTransferableSource(track);
+}
+
+/**
+ * Скачиваем ли трек в данное назначение: есть чем качать и его ещё нет в
+ * назначении.
+ */
+export function isDownloadable(track: Track, target: DownloadTarget): boolean {
+  return hasDownloadSource(track, target) && !isInTarget(track, target);
+}
+
+/**
+ * Треки, подлежащие переносу в выбранное назначение.
+ */
+export function selectDownloadable(tracks: Track[], target: DownloadTarget = { kind: 'local' }): Track[] {
+  return tracks.filter((track) => isDownloadable(track, target));
 }
 
 function emptyResult(skipped = 0): BatchResult {
@@ -38,7 +81,7 @@ function emptyResult(skipped = 0): BatchResult {
 export interface BatchRunner {
   readonly isBatchDownloading: Ref<boolean>;
   readonly batchProgress: Ref<BatchProgress | null>;
-  downloadMany(tracks: Track[]): Promise<BatchResult>;
+  downloadMany(tracks: Track[], target?: DownloadTarget): Promise<BatchResult>;
   cancelBatch(): void;
 }
 
@@ -55,11 +98,11 @@ export function createBatchRunner(downloadOne: DownloadOne): BatchRunner {
     batchAbort?.abort();
   }
 
-  async function downloadMany(tracks: Track[]): Promise<BatchResult> {
+  async function downloadMany(tracks: Track[], target: DownloadTarget = { kind: 'local' }): Promise<BatchResult> {
     // Повторный запуск игнорируется: идёт только один батч за раз.
     if (isBatchDownloading.value) return emptyResult();
 
-    const toDownload = selectDownloadable(tracks);
+    const toDownload = selectDownloadable(tracks, target);
     const skipped = tracks.length - toDownload.length;
     if (toDownload.length === 0) return emptyResult(skipped);
 

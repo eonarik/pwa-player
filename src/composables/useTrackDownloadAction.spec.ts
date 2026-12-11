@@ -40,6 +40,12 @@ vi.mock('@/services/download/DownloadSpaceService', () => ({
 }));
 vi.mock('@/services/library/selectors', () => ({ hasLocalSource: h.hasLocalSource }));
 vi.mock('@/services/ui/ToastService', () => ({ toastService: { success: h.success, error: h.error, info: h.info } }));
+vi.mock('@/services/download/target', () => ({
+  resolveDownloadTarget: async () => ({ target: { kind: 'local' } }),
+}));
+vi.mock('@/stores/uiSettings', () => ({
+  useUiSettingsStore: () => ({ downloadTarget: { pluginId: null, folderId: null } }),
+}));
 
 const trackId = newTrackId();
 

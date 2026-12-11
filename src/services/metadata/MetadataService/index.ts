@@ -72,6 +72,11 @@ export class MetadataService {
     return this.applyMod.applyCandidate(trackId, candidate);
   }
 
+  /** Только доприменение специфики провайдера (например, добавление streaming-source). */
+  invokeApplyCandidate(provider: string, trackId: TrackId, extMetadata: Record<string, unknown>): Promise<void> {
+    return this.applyMod.invokeApplyCandidate(provider, trackId, extMetadata);
+  }
+
   /** Выбор основного трека в группе дубликатов (для предвыбора radio). */
   pickPrimaryTrackId(ids: TrackId[]): TrackId | null {
     return this.applyMod.pickPrimaryTrackId(ids);

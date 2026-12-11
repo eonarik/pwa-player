@@ -41,6 +41,15 @@ vi.mock('@/stores/library', () => ({
   useLibraryStore: () => ({ getTrack: () => null }),
 }));
 
+vi.mock('@/stores/uiSettings', () => ({
+  useUiSettingsStore: () => ({
+    sourcePriorityOrder: [],
+    sourcePriorityEnabled: {},
+    autoSkipOnError: true,
+    isSourcePriorityEnabled: () => true,
+  }),
+}));
+
 import { createNavigation } from './navigation';
 import type { Helpers } from './helpers';
 import type { Errors } from './errors';

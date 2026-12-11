@@ -3,6 +3,7 @@
 import { compareStrings } from '@/utils/sort';
 import { apiClient, type AuthProvider } from '@/services/api/ApiClient';
 import { AuthError } from '@/services/api/errors';
+import { UploadConflictError } from '@/shared/upload';
 import type { YandexResourcesResponse, YandexResourceItem } from './types';
 import { logger } from '@/utils/logger';
 
@@ -237,6 +238,40 @@ export class YandexDiskService implements AuthProvider {
       throw new Error(error.error || 'Не удалось переместить');
     }
     return res.json() as Promise<{ ok: true }>;
+  }
+
+  /**
+   * Загружает файл в `parentPath` с именем `fileName`.
+   * Возвращает client path файла. 409 — файл существует и overwrite не запрошен.
+   */
+  async uploadFile(
+    parentPath: string,
+    fileName: string,
+    blob: Blob,
+    options?: { overwrite?: boolean },
+  ): Promise<{ path: string }> {
+    const params = new URLSearchParams({ path: parentPath || '/', name: fileName });
+    if (options?.overwrite) params.set('overwrite', '1');
+
+    const res = await apiClient.fetch(`${PROXY_URL}/api/disk/upload?${params.toString()}`, {
+      auth: this.id,
+      method: 'PUT',
+      headers: { 'Content-Type': blob.type || 'audio/mpeg' },
+      body: blob,
+    });
+
+    if (res.status === 413) {
+      throw new Error(`Файл «${fileName}» больше 30 МБ`);
+    }
+
+    if (!res.ok) {
+      const error = (await res.json().catch(() => ({}))) as { error?: string; exists?: boolean };
+      if (res.status === 409 && error.exists) {
+        throw new UploadConflictError(fileName);
+      }
+      throw new Error(error.error || 'Не удалось загрузить файл');
+    }
+    return res.json() as Promise<{ path: string }>;
   }
 
   async checkSession(): Promise<'ok' | 'expired' | 'unavailable'> {

@@ -14,6 +14,7 @@ export const manifest: PluginManifest = {
   requiresActivation: true,
   activationCode: 'logii',
   order: 100,
+  sourcePriority: 20,
 
   backup: {
     localStorageKeys: ['plugin-activated:yandex-self', 'yandex-self-disconnected'],

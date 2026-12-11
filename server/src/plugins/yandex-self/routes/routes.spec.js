@@ -10,6 +10,7 @@ import {
   yandexDeleteResource,
   yandexMoveResource,
   yandexGetUploadUrl,
+  yandexResourceMeta,
 } from '../../../shared/yandexApi.js';
 
 // Сохраняем оригинальный fetch ДО моков (для запросов к локальному серверу).
@@ -33,6 +34,12 @@ vi.mock('../../../shared/yandexApi.js', async (importOriginal) => {
     yandexDeleteResource: vi.fn(async () => ({ status: 204 })),
     yandexMoveResource: vi.fn(async () => ({ status: 201 })),
     yandexGetUploadUrl: vi.fn(async () => ({ href: 'https://upload.example.test/', method: 'PUT' })),
+    // По умолчанию файла нет (404). Тесты конфликта переопределяют.
+    yandexResourceMeta: vi.fn(async () => {
+      const err = new Error('not found');
+      err.status = 404;
+      throw err;
+    }),
   };
 });
 
@@ -301,6 +308,11 @@ describe('yandex-self: PUT /upload', () => {
     fetchMock.mockReset();
     fetchMock.mockResolvedValue({ ok: true, status: 200 });
     vi.stubGlobal('fetch', fetchMock);
+    yandexResourceMeta.mockImplementation(async () => {
+      const err = new Error('not found');
+      err.status = 404;
+      throw err;
+    });
   });
 
   afterEach(() => {
@@ -369,5 +381,39 @@ describe('yandex-self: PUT /upload', () => {
       },
     );
     expect(res.status).toBe(403);
+  });
+
+  it('409 — файл уже существует, overwrite не запрошен', async () => {
+    yandexResourceMeta.mockImplementation(async () => ({ name: 'track.mp3', type: 'file' }));
+
+    const res = await makeRequest(
+      buildApp(),
+      'PUT',
+      `/api/yandex-self/upload?path=${encodeURIComponent('/Music/1')}&name=track.mp3`,
+      {
+        session: SESSION,
+        headers: { 'Content-Type': 'audio/mpeg' },
+        body: Buffer.from('fake'),
+      },
+    );
+    expect(res.status).toBe(409);
+    expect(res.data.exists).toBe(true);
+  });
+
+  it('200 при 409 — если overwrite=1', async () => {
+    yandexResourceMeta.mockImplementation(async () => ({ name: 'track.mp3', type: 'file' }));
+
+    const res = await makeRequest(
+      buildApp(),
+      'PUT',
+      `/api/yandex-self/upload?path=${encodeURIComponent('/Music/1')}&name=track.mp3&overwrite=1`,
+      {
+        session: SESSION,
+        headers: { 'Content-Type': 'audio/mpeg' },
+        body: Buffer.from('fake'),
+      },
+    );
+    expect(res.status).toBe(200);
+    expect(res.data.ok).toBe(true);
   });
 });

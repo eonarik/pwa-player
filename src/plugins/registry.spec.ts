@@ -2,7 +2,15 @@
 
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { activatePluginByCode, getPlugins, isPluginActivated, pluginIdFromSource } from './registry';
+import {
+  activatePluginByCode,
+  getPlugins,
+  getUploadCapablePlugins,
+  isPluginActivated,
+  pluginIdFromSource,
+  registryVersion,
+  setPluginDisconnected,
+} from './registry';
 
 /**
  * Плагин, требующий активации, берётся из самого реестра:
@@ -58,6 +66,18 @@ describe('activatePluginByCode', () => {
 
     expect(activatePluginByCode(`  ${manifest.activationCode}  `)).toBe(manifest.id);
   });
+
+  it('увеличивает registryVersion при успехе и не меняет при отказе', () => {
+    const manifest = findActivatable();
+    if (!manifest?.activationCode) throw new Error('в реестре нет плагина с requiresActivation');
+
+    const before = registryVersion.value;
+    expect(activatePluginByCode(`${manifest.activationCode}-nope`)).toBeNull();
+    expect(registryVersion.value).toBe(before);
+
+    expect(activatePluginByCode(manifest.activationCode)).toBe(manifest.id);
+    expect(registryVersion.value).toBe(before + 1);
+  });
 });
 
 describe('isPluginActivated', () => {
@@ -74,5 +94,27 @@ describe('isPluginActivated', () => {
     if (!manifest) throw new Error('в реестре нет плагинов вообще');
 
     expect(isPluginActivated(manifest.id)).toBe(true);
+  });
+});
+
+describe('getUploadCapablePlugins', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it('возвращает активированный upload-плагин и скрывает его при отключении', async () => {
+    const manifest = findActivatable();
+    if (!manifest?.activationCode) throw new Error('в реестре нет плагина с requiresActivation');
+
+    activatePluginByCode(manifest.activationCode);
+
+    const initial = await getUploadCapablePlugins();
+    expect(initial.map((m) => m.id)).toContain(manifest.id);
+
+    setPluginDisconnected(manifest.id, true);
+    const afterDisconnect = await getUploadCapablePlugins();
+    expect(afterDisconnect.map((m) => m.id)).not.toContain(manifest.id);
+
+    setPluginDisconnected(manifest.id, false);
   });
 });

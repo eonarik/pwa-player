@@ -50,6 +50,7 @@ import IconAlertTriangle from './IconAlertTriangle.vue';
 import IconWarning from './IconWarning.vue';
 import IconGrid from './IconGrid.vue';
 import IconBell from './IconBell.vue';
+import IconInfo from './IconInfo.vue';
 
 export const ICONS: Record<string, Component> = {
   x: IconX,
@@ -100,6 +101,7 @@ export const ICONS: Record<string, Component> = {
   warning: IconWarning,
   grid: IconGrid,
   bell: IconBell,
+  info: IconInfo,
 };
 
 export type IconName = keyof typeof ICONS;

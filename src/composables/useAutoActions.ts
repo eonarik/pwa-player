@@ -9,6 +9,7 @@ import { metadataWorkerService } from '@/services/metadata/MetadataWorkerService
 import { runAutoFetch } from '@/services/metadata/runAutoFetch';
 import { downloadSpaceService } from '@/services/download/DownloadSpaceService';
 import { downloadOrchestrator } from '@/services/download/DownloadOrchestrator';
+import { resolveDownloadTarget } from '@/services/download/target';
 import {
   pluginCanDownload,
   isStreamingPlugin,
@@ -110,13 +111,28 @@ export function useAutoActions() {
       }
 
       const isDownloading = downloadOrchestrator.isDownloading(libTrack.id);
+      if (!uiSettings.autoDownloadTracks || isDownloading) return;
+
+      const { target } = await resolveDownloadTarget();
+
+      if (target.kind === 'cloud') {
+        const alreadyThere = libTrack.sources.some(
+          (s) =>
+            s.kind === 'cloud' &&
+            pluginIdFromSource(s.pluginId) === target.pluginId &&
+            s.folderId === target.folderId,
+        );
+        if (!alreadyThere) {
+          void downloadOrchestrator.downloadTrack(libTrack).catch((err) => {
+            logger.warn('[auto-actions] auto-transfer to cloud failed', err);
+          });
+        }
+        return;
+      }
+
       const cloudPluginId = libTrack.sources.find((s) => s.kind === 'cloud')?.pluginId;
       const isWaitingForDownload =
-        uiSettings.autoDownloadTracks &&
-        cloudPluginId !== undefined &&
-        pluginCanDownload(cloudPluginId) &&
-        !hasLocalSource(libTrack) &&
-        !isDownloading;
+        cloudPluginId !== undefined && pluginCanDownload(cloudPluginId) && !hasLocalSource(libTrack);
 
       if (isWaitingForDownload && downloadSpaceService.hasSpace.value && !downloadSpaceService.needsPermission.value) {
         void downloadOrchestrator.downloadTrack(libTrack).catch((err) => {

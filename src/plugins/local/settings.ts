@@ -1,7 +1,6 @@
 // src/plugins/local/settings.ts
 
 import { fileSystemService } from './FileSystemService';
-import { localPersistenceService } from './persistence';
 import { createLibraryWriter } from '@/stores/library';
 import { toastService } from '@/services/ui/ToastService';
 import type { PluginSettingsFolderEntry, PluginSettingsSchema } from '@/plugins/settingsTypes';
@@ -28,6 +27,27 @@ async function getFolderEntries(): Promise<PluginSettingsFolderEntry[]> {
 export async function getLocalSettingsSchema(): Promise<PluginSettingsSchema> {
   const folders = await getFolderEntries();
 
+  const fields: PluginSettingsSchema['sections'][number]['fields'] = [
+    { type: 'folderList', id: 'folders', folders },
+    {
+      type: 'action',
+      id: 'add-folder',
+      label: 'Добавить папку',
+      description: 'Выбрать папку на устройстве',
+    },
+  ];
+
+  // Действие отключения имеет смысл только когда источник подключен.
+  if (localStorage.getItem('local-connected') === 'true') {
+    fields.push({
+      type: 'action',
+      id: 'disconnect',
+      label: 'Отключить локальную папку',
+      description: 'Удалить треки источника и освобожденные handles FS Access',
+      variant: 'danger',
+    });
+  }
+
   return {
     sections: [
       {
@@ -35,15 +55,7 @@ export async function getLocalSettingsSchema(): Promise<PluginSettingsSchema> {
         title: 'Локальные папки',
         description:
           'Папки с музыкой на этом устройстве. Можно добавить несколько. Папки с одинаковыми именами перезапишут друг друга.',
-        fields: [
-          { type: 'folderList', id: 'folders', folders },
-          {
-            type: 'action',
-            id: 'add-folder',
-            label: 'Добавить папку',
-            description: 'Выбрать папку на устройстве',
-          },
-        ],
+        fields,
       },
     ],
   };
@@ -52,6 +64,11 @@ export async function getLocalSettingsSchema(): Promise<PluginSettingsSchema> {
 export async function runLocalSettingsAction(actionId: string, payload?: unknown): Promise<void> {
   if (actionId === 'add-folder') {
     await addFolder();
+    return;
+  }
+
+  if (actionId === 'disconnect') {
+    await disconnectLocal();
     return;
   }
 
@@ -72,16 +89,16 @@ export async function runLocalSettingsAction(actionId: string, payload?: unknown
 
 async function addFolder(): Promise<void> {
   try {
-    const handle = await fileSystemService.pickDirectory();
-    if (!handle) return;
+    const { status, name } = await fileSystemService.pickAndAddFolder();
 
-    const added = await fileSystemService.addHandle(handle);
-    if (!added) {
-      toastService.info(`Папка «${handle.name}» уже добавлена`);
+    if (status === 'cancelled') return;
+
+    if (status === 'duplicate') {
+      toastService.info(`Папка «${name}» уже добавлена`);
       return;
     }
 
-    toastService.success(`Папка «${handle.name}» добавлена`);
+    toastService.success(`Папка «${name}» добавлена`);
     await rebuildAndSave();
   } catch (err) {
     logger.error('[local-settings] add folder failed', err);
@@ -127,7 +144,28 @@ async function removeFolder(name: string): Promise<void> {
 }
 
 async function rebuildAndSave(): Promise<void> {
-  await localPersistenceService.clear();
+  const { loadPlugin } = await import('@/plugins/registry');
+  const { createPluginContext } = await import('@/plugins/context');
+
+  // Пересобираем библиотеку из ФС: load() сканирует корни, обновляет folderMap/
+  // rootFolderId в storage и пишет localPersistenceService.
+  const plugin = await loadPlugin(PLUGIN_ID);
+  const context = createPluginContext(PLUGIN_ID);
+  const snapshot = await plugin.load(context);
+
   const writer = createLibraryWriter();
-  writer.removeBySource(PLUGIN_ID);
+  // setFolders делает только upsert, поэтому сначала чистим старый скоуп local,
+  // иначе удалённые/перестроенные папки останутся в сторе.
+  await writer.removeBySource(PLUGIN_ID);
+  await writer.setLibrary(snapshot, PLUGIN_ID);
+}
+
+async function disconnectLocal(): Promise<void> {
+  const confirmed = window.confirm(
+    'Отключить локальную папку? Треки этого источника будут удалены из библиотеки.',
+  );
+  if (!confirmed) return;
+
+  const { disconnectPluginById } = await import('@/composables/usePluginActions');
+  await disconnectPluginById(PLUGIN_ID);
 }

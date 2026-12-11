@@ -68,8 +68,9 @@ test.describe('Playlist Sharing (CUEI1)', () => {
     const playlistRow = page.locator('[data-testid^="playlist-row-"]').filter({ hasText: 'Test Share' });
     await playlistRow.click();
 
-    // 2. Открываем меню "Поделиться"
-    await page.locator('button[aria-label="Поделиться плейлистом"]').click();
+    // 2. Открываем меню действий и пункт "Поделиться"
+    await page.getByTestId('playlist-actions-trigger').click();
+    await page.getByTestId('playlist-action-share').click();
 
     // Проверяем, что модалка открылась
     await expect(page.getByText('Отправьте плейлист другу:')).toBeVisible();

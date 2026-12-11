@@ -98,7 +98,7 @@ const zvukPlugin: LibrarySource = {
       };
     } catch (err) {
       if (err instanceof Error && err.message === 'ZVUK_RATE_LIMIT') {
-        throw err; // пробрасываем для restoreUnavailable
+        throw err; // пробрасываем, чтобы вызывающий код увидел лимит
       }
       logger.warn('[zvuk] failed to fetch metadata', err);
       return null;

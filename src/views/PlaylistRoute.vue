@@ -65,7 +65,8 @@ function onDelete(): void {
         :show-search="true"
         :show-filter="true"
         :show-play-all="true"
-        :show-batch-add="true"
+        :show-batch-add="false"
+        :show-stream-search="false"
       >
         <template #header-actions>
           <PlaylistHeader

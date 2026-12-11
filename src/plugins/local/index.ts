@@ -7,12 +7,20 @@ import type { FolderId } from '@/types/ids';
 import { newFolderId } from '@/types/ids';
 import { fileSystemService } from './FileSystemService';
 import { localPersistenceService } from './persistence';
+import {
+  migrateToVirtualRoot,
+  LAYOUT_VERSION,
+  LAYOUT_VERSION_KEY,
+} from './layoutMigration';
 import { newTrackId, newTrackSourceId } from '@/types/ids';
 
 const PLUGIN_ID = 'local';
 const CONNECTED_KEY = 'local-connected';
 const FOLDER_MAP_KEY = 'local:folderMap';
 const ROOT_FOLDER_ID_KEY = 'local:rootFolderId';
+
+/** Имя виртуального корня: единственная parentId-null папка плагина local. */
+export const ROOT_FOLDER_NAME = 'Локальная папка';
 
 const localPlugin: LibrarySource = {
   id: PLUGIN_ID,
@@ -31,13 +39,8 @@ const localPlugin: LibrarySource = {
     if (!fileSystemService.supported) {
       throw new Error('File System Access API не поддерживается. Используйте Chrome/Edge на десктопе.');
     }
-    const handle = await fileSystemService.pickDirectory();
-    if (!handle) throw new Error('cancelled');
-    const added = await fileSystemService.addHandle(handle);
-    if (!added) {
-      localStorage.setItem(CONNECTED_KEY, 'true');
-      return;
-    }
+    const { status } = await fileSystemService.pickAndAddFolder();
+    if (status === 'cancelled') throw new Error('cancelled');
     localStorage.setItem(CONNECTED_KEY, 'true');
   },
 
@@ -47,31 +50,69 @@ const localPlugin: LibrarySource = {
       return { folders: [], tracks: [] };
     }
 
-    const folderMap = (await context.storage.get<Record<string, string>>(FOLDER_MAP_KEY)) ?? {};
-    const rootFolderId = (await context.storage.get<FolderId>(ROOT_FOLDER_ID_KEY)) ?? newFolderId();
+    let folderMap = (await context.storage.get<Record<string, string>>(FOLDER_MAP_KEY)) ?? {};
+    let rootFolderId = (await context.storage.get<FolderId>(ROOT_FOLDER_ID_KEY)) ?? newFolderId();
 
-    const allFolders: PluginSnapshot['folders'] = [];
+    // Одноразовый перевод сохранённой раскладки в формат с виртуальным корнем:
+    // id папок переиспользуются, поэтому треки и downloadSpace не теряются.
+    if ((await context.storage.get<number>(LAYOUT_VERSION_KEY)) !== LAYOUT_VERSION) {
+      const legacyRootId = folderMap[''];
+      const persisted = await localPersistenceService.load();
+      if (legacyRootId !== undefined) {
+        // Реальный старый формат: '' — корень первого хендла, нужен виртуальный корень.
+        const migration = migrateToVirtualRoot({
+          folderMap,
+          legacyRootId,
+          legacyRootName:
+            persisted?.folders.find((folder) => folder.id === legacyRootId)?.name ?? handles[0]?.name,
+          handleNames: handles.map((handle) => handle.name),
+          virtualRootName: ROOT_FOLDER_NAME,
+        });
+        folderMap = migration.folderMap;
+        rootFolderId = migration.rootFolderId;
+      } else {
+        // Уже новый формат или fresh: просто закрепим '' за текущим корнем.
+        folderMap = { ...folderMap, '': rootFolderId };
+      }
+      await context.storage.set(LAYOUT_VERSION_KEY, LAYOUT_VERSION);
+    }
+
+    const newFolderMap: Record<string, string> = { ...folderMap, '': rootFolderId };
+
+    // Виртуальный корень — единственная parentId-null папка local. Под ней лежат
+    // все подключенные папки-хендлы как равноправные children, поэтому при открытии
+    // local в корне видно сразу весь список подключенных папок.
+    const allFolders: PluginSnapshot['folders'] = [
+      {
+        id: rootFolderId,
+        parentId: null,
+        name: ROOT_FOLDER_NAME,
+        urlPath: '',
+        scanState: 'scanned',
+      },
+    ];
     const allTracks: PluginSnapshot['tracks'] = [];
-    const newFolderMap: Record<string, string> = { ...folderMap };
-    let firstRoot = true;
 
     for (const handle of handles) {
       const granted = await fileSystemService.verifyPermission(handle, 'read');
       if (!granted) continue;
 
-      const handleRootId = firstRoot ? rootFolderId : newFolderId();
-      firstRoot = false;
-
-      if (handles[0] && handle.name === handles[0].name) {
-        newFolderMap[''] = handleRootId;
-      } else {
-        newFolderMap[handle.name] = handleRootId;
-      }
+      // urlPath корня-хендла — его имя: пути разных хендлов не пересекаются
+      // в folderMap и не перезаписывают друг друга.
+      const rootPath = handle.name;
+      // Безымянный хендл (OPFS root в тестах/Firefox-фолбэке) совпадает путём ''
+      // с виртуальным корнем: не создаём дубль, раскрываем содержимое в него.
+      const anonymous = rootPath === '';
+      const handleRootId = (newFolderMap[rootPath] as FolderId | undefined) ?? newFolderId();
 
       const { snapshot, newFolderMap: updatedMap } = await fileSystemService.collectLibrary(
         handle,
         handleRootId,
         newFolderMap,
+        undefined,
+        rootPath,
+        rootFolderId,
+        { includeRoot: !anonymous },
       );
 
       allFolders.push(...snapshot.folders);
@@ -117,7 +158,7 @@ const localPlugin: LibrarySource = {
       })),
       folderMap: newFolderMap,
       rootFolderId,
-      rootFolderName: 'Локальная папка',
+      rootFolderName: ROOT_FOLDER_NAME,
       savedAt: Date.now(),
     });
 

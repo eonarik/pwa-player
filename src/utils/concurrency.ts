@@ -1,9 +1,14 @@
-// src/plugins/yandexDisk/concurrency.ts
+// src/utils/concurrency.ts
 
 export interface MapWithConcurrencyOptions {
   shouldStop?: () => boolean;
 }
 
+/**
+ * Применяет async-функцию к элементам с ограничением параллелизма.
+ * Порядок результатов совпадает с порядком элементов.
+ * При `shouldStop()` воркеры прекращают брать новые элементы.
+ */
 export async function mapWithConcurrency<T, R>(
   items: T[],
   concurrency: number,

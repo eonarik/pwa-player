@@ -5,7 +5,7 @@ import type { IYandexService } from './types';
 import type { FolderId } from '@/types/ids';
 import { newFolderId } from '@/types/ids';
 import { guessMetadataFromFilename } from '@/utils/parseFilename';
-import { mapWithConcurrency } from './concurrency';
+import { mapWithConcurrency } from '@/utils/concurrency';
 import { compareStrings } from '@/utils/sort';
 import { telemetry } from '@/services/telemetry';
 import { logger } from '@/utils/logger';

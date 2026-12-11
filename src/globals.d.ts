@@ -49,6 +49,11 @@ declare global {
     __history?: typeof useHistoryStore;
     __dislikes?: typeof useDislikesStore;
     __countNodes?: () => number;
+    __registry?: {
+      activatePluginByCode: (code: string) => string | null;
+      setPluginDisconnected: (pluginId: string, value: boolean) => void;
+      getUploadCapablePlugins: () => Promise<Array<{ id: string; name: string }>>;
+    };
   }
 }
 

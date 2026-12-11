@@ -3,12 +3,13 @@
 import express, { Router } from 'express';
 import { requireAuth } from '../middleware/auth.js';
 import { resolveRequestPath, joinDiskPath, isPathAllowed } from '../middleware/access.js';
-import { normalizePath } from '../filter.js';
+import { normalizePath, stripCleanRoot } from '../filter.js';
 import {
   yandexCreateFolder,
   yandexDeleteResource,
   yandexMoveResource,
   yandexGetUploadUrl,
+  yandexResourceMeta,
 } from '../../../shared/yandexApi.js';
 import { logger } from '../../../shared/logger.js';
 
@@ -113,11 +114,14 @@ writeRoutes.post('/move', requireAuth, async (req, res) => {
 });
 
 /**
- * PUT /upload?path=<parentPath>&name=<fileName>
+ * PUT /upload?path=<parentPath>&name=<fileName>&overwrite=<0|1>
  * body: raw (audio/*), ≤ 35 МБ.
+ *
+ * Без overwrite существующий файл возвращает 409 { exists: true }.
  */
 writeRoutes.put('/upload', requireAuth, uploadMiddleware, async (req, res) => {
   const { path: rawParent, name } = req.query;
+  const overwrite = req.query.overwrite === '1' || req.query.overwrite === 'true';
   if (!rawParent || !name) {
     res.status(400).json({ error: 'path and name are required' });
     return;
@@ -140,6 +144,20 @@ writeRoutes.put('/upload', requireAuth, uploadMiddleware, async (req, res) => {
   const fullPath = joinDiskPath(cleanRoot, path, name);
 
   try {
+    if (!overwrite) {
+      const exists = await yandexResourceMeta(process.env.YANDEX_SELF_TOKEN, fullPath).then(
+        () => true,
+        (err) => {
+          if (err.status === 404) return false;
+          throw err;
+        },
+      );
+      if (exists) {
+        res.status(409).json({ error: 'Файл с таким именем уже существует', exists: true });
+        return;
+      }
+    }
+
     const uploadMeta = await yandexGetUploadUrl(process.env.YANDEX_SELF_TOKEN, fullPath);
 
     const putResponse = await fetch(uploadMeta.href, {
@@ -155,7 +173,8 @@ writeRoutes.put('/upload', requireAuth, uploadMiddleware, async (req, res) => {
       return;
     }
 
-    res.json({ ok: true, path: fullPath });
+    // Путь в ответе — клиентский (относительно корня контекста), как в /resources.
+    res.json({ ok: true, path: stripCleanRoot(fullPath, cleanRoot) });
   } catch (err) {
     logger.warn(`[yandex-self] upload failed: ${err.message?.slice(0, 200)}`);
     res.status(500).json({ error: err.message || 'Internal server error' });

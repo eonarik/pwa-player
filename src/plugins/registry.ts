@@ -1,6 +1,6 @@
 // src/plugins/registry.ts
 
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { logger } from '@/utils/logger';
 import { diagError, diagInfo } from '@/utils/pluginDiagnostics';
 import type { LibrarySource, PluginManifest } from './types';
@@ -156,6 +156,9 @@ export function activatePluginByCode(code: string): string | null {
     if (normalized !== manifest.activationCode) continue;
 
     localStorage.setItem(ACTIVATED_KEY_PREFIX + manifest.id, 'true');
+    // Активация меняет isPluginActivated -> зависимые списки (назначение
+    // скачивания, домашняя сетка) должны пересчитаться по единому сигналу.
+    disconnectedVersion.value++;
     return manifest.id;
   }
 
@@ -184,5 +187,35 @@ export function isStreamingPlugin(pluginId: string): boolean {
   const manifest = registry.get(pluginIdFromSource(pluginId))?.manifest;
   return manifest?.isStreaming ?? false;
 }
+
+/**
+ * Плагины, которые принимают файлы (`uploadFile`) И доступны сейчас:
+ * не отключены (сессия жива) и готовы к работе (`isAvailable`).
+ * Такие плагины могут быть назначением скачивания. Проверка идёт по
+ * контракту — ядро не знает конкретных плагинов.
+ */
+export async function getUploadCapablePlugins(): Promise<PluginManifest[]> {
+  const result: PluginManifest[] = [];
+  for (const { manifest } of registry.values()) {
+    if (!manifest.enabled) continue;
+    if (!isPluginActivated(manifest.id)) continue;
+    try {
+      const source = await loadPlugin(manifest.id);
+      if (!source.uploadFile) continue;
+      if (!source.isAvailable()) continue;
+      if (isPluginDisconnected(manifest.id)) continue;
+      result.push(manifest);
+    } catch (err) {
+      logger.warn(`[plugins] uploadFile check failed for "${manifest.id}"`, err);
+    }
+  }
+  return result;
+}
+
+// Реактивная версия реестра: любое изменение статуса плагина (disconnect/
+// reset/activate) увеличивает счётчик, инвалидируя computed-подписчиков.
+// computed, а не ref, потому что значение всегда равно счётчику и не должно
+// меняться извне.
+export const registryVersion = computed(() => disconnectedVersion.value);
 
 logger.info(`[plugins] зарегистрировано: ${getPlugins().length}`);

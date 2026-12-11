@@ -13,6 +13,7 @@ export const manifest: PluginManifest = {
   order: 0,
   sourcePriority: 10,
   entry: () => import('./index'),
+  extension: () => import('./extension'),
   getSettings: getLocalSettingsSchema,
   runSettingsAction: runLocalSettingsAction,
 };

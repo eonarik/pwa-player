@@ -20,8 +20,7 @@ export function createErrors(
 
   function handleAuthError(error: AuthError, track: Track, failedSourceId?: string): void {
     // Предлагаем подключить источник, от которого прилетел AuthError.
-    // Если id упавшего источника неизвестен — берём приоритетный (низкий
-    // priority пробуются первым в playAt).
+    // Если id упавшего источника неизвестен — берём первый по manifest-приоритету.
     const failedSource = failedSourceId ? track.sources.find((s) => s.id === failedSourceId) : undefined;
     const prioritySource =
       failedSource ??

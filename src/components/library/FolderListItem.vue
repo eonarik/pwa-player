@@ -47,7 +47,7 @@ const isActive = computed(() => {
   if (!track) return false;
 
   for (const source of track.sources) {
-    if (source.kind === 'local' || source.kind === 'cloud') {
+    if ((source.kind === 'local' || source.kind === 'cloud') && source.folderId) {
       let current: FolderRef | undefined = folders.value[source.folderId];
       while (current) {
         if (current.id === props.folder.id) return true;

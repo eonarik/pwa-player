@@ -5,6 +5,15 @@ import { createBatchRunner, selectDownloadable, type DownloadOne } from './batch
 import { newFolderId, newTrackId, newTrackSourceId } from '@/types/ids';
 import type { Track, TrackSource } from '@/types/track';
 
+vi.mock('@/plugins/registry', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/plugins/registry')>();
+  return {
+    ...actual,
+    // в тестах реестр пуст: задаём canDownload явно (_disk -> true, zvuk -> false)
+    pluginCanDownload: (id: string) => id === 'yandex-disk',
+  };
+});
+
 function cloudSource(): TrackSource {
   return {
     id: newTrackSourceId(),
@@ -79,8 +88,26 @@ describe('selectDownloadable', () => {
     expect(selectDownloadable([already])).toEqual([]);
   });
 
-  it('пропускает трек без cloud-источника (только streaming)', () => {
-    expect(selectDownloadable([makeTrack('стрим', [streamingSource()])])).toEqual([]);
+  it('пропускает трек только со streaming-источником', () => {
+    const stream = makeTrack('стрим', [streamingSource()]);
+
+    expect(selectDownloadable([stream])).toEqual([]);
+  });
+
+  it('берёт трек-солянку: стрим + cloud-источник скачивающего плагина', () => {
+    const mixed = makeTrack('солянка', [streamingSource(), cloudSource()]);
+
+    expect(selectDownloadable([mixed])).toEqual([mixed]);
+  });
+
+  it('пропускает cloud-источник плагина без canDownload', () => {
+    const noDownload = makeTrack('нельзя', [{ ...cloudSource(), pluginId: 'zvuk' }]);
+
+    expect(selectDownloadable([noDownload])).toEqual([]);
+  });
+
+  it('пропускает трек без переносимого источника', () => {
+    expect(selectDownloadable([makeTrack('пусто', [])])).toEqual([]);
   });
 
   it('сохраняет исходный порядок', () => {
@@ -94,7 +121,7 @@ describe('selectDownloadable', () => {
 describe('downloadMany', () => {
   it('качает только отобранные и считает пропущенные', async () => {
     const wanted = [trackWithCloud('x'), trackWithCloud('y')];
-    const skippedTracks = [makeTrack('local', [localSource()]), makeTrack('stream', [streamingSource()])];
+    const skippedTracks = [makeTrack('local', [localSource()]), makeTrack('пусто', [])];
     const downloaded: string[] = [];
     const downloadOne: DownloadOne = async (track) => {
       downloaded.push(track.title);
