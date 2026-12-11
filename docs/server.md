@@ -13,7 +13,7 @@ server/src/
 │   └── middleware/
 ├── metadata/              # Автопоиск метаданных
 │   ├── routes.js          # GET /track-metadata
-│   ├── similarity.js      # Jaro-Winkler + NFC normalize
+│   ├── similarity.js      # Токенно-триграммная метрика + NFC normalize
 │   └── parseTitle.js      # Парсинг "Artist - Title" из имени файла
 ├── plugins/
 │   ├── yandex/            # Яндекс.Диск

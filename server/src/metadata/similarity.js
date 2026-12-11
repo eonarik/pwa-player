@@ -1,6 +1,6 @@
 // server/src/metadata/similarity.js
 
-import { jaroWinkler } from './jaroWinkler.js';
+import { tokenSimilarity } from './tokenSimilarity.js';
 
 export const NO_ARTIST_THRESHOLD = 0.85;
 
@@ -63,10 +63,10 @@ function fieldSimilarity(a, b) {
   if (!a && !b) return 0;
   if (a === b) return 1;
 
-  const direct = jaroWinkler(a, b);
+  const direct = tokenSimilarity(a, b);
   const translitA = transliterate(a);
   const translitB = transliterate(b);
-  const viaTranslit = jaroWinkler(translitA, translitB);
+  const viaTranslit = tokenSimilarity(translitA, translitB);
 
   return Math.max(direct, viaTranslit);
 }

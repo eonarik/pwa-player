@@ -149,7 +149,7 @@ export function useStreamSearch(tracks: Ref<Track[]>, busy: Ref<boolean>): Strea
         SEARCH_CONCURRENCY,
         async (track) => {
           progress.value = { done, total: pool.length, current: track.title };
-          const found = await searchStreams(`${track.artist} ${track.title}`.trim(), selectedPlugins.value);
+          const found = await searchStreams(`${track.artist} - ${track.title}`.trim(), selectedPlugins.value);
           done++;
           progress.value = { done, total: pool.length, current: track.title };
           return found;

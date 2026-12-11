@@ -21,15 +21,14 @@ describe('metadataSimilarity', () => {
     expect(s).toBeLessThan(1);
   });
 
-  it('разный порядок слов в title → меньше 1 (JW чувствителен к порядку)', () => {
+  it('перестановка слов в title не ломает совпадение (покрытие токенов)', () => {
     const s = metadataSimilarity(
       { artist: 'Radiohead', title: 'Karma Police' },
       { artist: 'Radiohead', title: 'Police Karma' },
     );
-    // Jaro-Winkler учитывает порядок символов, поэтому перестановка слов
-    // снижает similarity. Порог не 1, но и не 0.
-    expect(s).toBeGreaterThan(0.3);
-    expect(s).toBeLessThan(1);
+    // Метрика считает покрытие токенами, а не символы: порядок слов в названии
+    // — артефакт тегов, а не другой трек. Раньше JW ронял такой скор.
+    expect(s).toBe(1);
   });
 
   it('транслит: «слот» ↔ «slot» (без artist)', () => {
@@ -45,12 +44,24 @@ describe('metadataSimilarity', () => {
     expect(s).toBeGreaterThan(0.85);
   });
 
-  it('опечатка в title → > 0.85', () => {
+  it('опечатка в title → уверенное совпадение', () => {
     const s = metadataSimilarity(
       { artist: 'Radiohead', title: 'Karma Police' },
       { artist: 'Radiohead', title: 'Karma Polise' },
     );
-    expect(s).toBeGreaterThan(0.85);
+    // Триграммный Dice строже JW на одной подстановке в среднем слове:
+    // title ≈ 0.79, с совпавшим artist итог ≈ 0.83. Это выше порога
+    // уверенного совпадения (0.75 по умолчанию в uiSettings.searchThreshold).
+    expect(s).toBeGreaterThan(0.8);
+  });
+
+  it('анаграмма title не считается совпадением', () => {
+    const s = metadataSimilarity(
+      { artist: 'Radiohead', title: 'Karma Police' },
+      { artist: 'Radiohead', title: 'Celico markap' },
+    );
+    // Тот же набор букв в другом порядке — другой трек, а не опечатка.
+    expect(s).toBeLessThan(0.5);
   });
 
   it('один artist, разные треки → < 0.7', () => {

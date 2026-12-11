@@ -1,8 +1,8 @@
 // server/src/plugins/zvuk/service.js
 
 import { ZvukAPI, RateLimitError } from './sberzvuk-api.js';
-import * as fuzzball from 'fuzzball';
 import { getArtistSearchVariants, ARTIST_ALIASES } from '../../shared/aliases.js';
+import { tokenSimilarity } from '../../metadata/tokenSimilarity.js';
 import { logger } from '../../shared/logger.js';
 
 const USER_TOKEN = process.env.ZVUK_TOKEN;
@@ -53,7 +53,7 @@ async function queryZvuk(query, types, userToken) {
     searchQuery = ARTIST_ALIASES[lowerQuery][0];
   }
 
-  const searchData = await api.execute('getSearchAll', { query: searchQuery, limit: 10 });
+  const searchData = await api.execute('getSearchAll', { query: searchQuery, limit: 5 });
   const search = searchData?.search;
 
   if (types.includes('artists')) {
@@ -138,7 +138,7 @@ export async function searchMetadataStrict(artist, title, userToken) {
     targetArtists = artistVariants.slice(1);
   }
 
-  const searchQueries = targetArtists.length > 0 ? targetArtists.map((a) => `${a} ${title}`) : [];
+  const searchQueries = targetArtists.length > 0 ? targetArtists.map((a) => `${a} - ${title}`) : [];
   if (title && searchQueries.length === 0) {
     searchQueries.push(title);
   }
@@ -168,18 +168,18 @@ export async function searchMetadataStrict(artist, title, userToken) {
         if (isExactArtistMatch) {
           artistScore = 1;
         } else {
-          let maxRatio = 0;
+          let best = 0;
           for (const variant of artistVariants) {
             for (const ta of trackArtistTitles) {
-              const r = fuzzball.ratio(variant.toLowerCase().trim(), ta);
-              if (r > maxRatio) maxRatio = r;
+              const r = tokenSimilarity(variant, ta);
+              if (r > best) best = r;
             }
           }
-          artistScore = maxRatio / 100;
+          artistScore = best;
           if (artistScore < 0.8) artistScore = 0;
         }
 
-        const titleScoreFuzzy = fuzzball.ratio(targetTitle, trackTitle) / 100;
+        const titleScoreFuzzy = tokenSimilarity(targetTitle, trackTitle);
         const titleScoreContain = titleContainmentScore(targetTitle, trackTitle);
         const titleScore = Math.max(titleScoreFuzzy, titleScoreContain);
 

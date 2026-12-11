@@ -72,7 +72,8 @@
 │       ├── 22-logii-tops.spec.ts
 │       ├── 23-logii-upload-track.spec.ts
 │       ├── 24-logii-gallery.spec.ts
-│       └── 25-disk-crud.spec.ts
+│       ├── 25-disk-crud.spec.ts
+│       └── 26-download-destination-reactive.spec.ts
 ├── scripts
 │   └── generate-docs-manifest.ts
 ├── server
@@ -85,11 +86,11 @@
 │   │   │   ├── routes.js
 │   │   │   └── session.js
 │   │   ├── metadata
-│   │   │   ├── jaroWinkler.js
 │   │   │   ├── parseTitle.js
 │   │   │   ├── routes.js
 │   │   │   ├── similarity.js
-│   │   │   └── similarity.spec.js
+│   │   │   ├── similarity.spec.js
+│   │   │   └── tokenSimilarity.js
 │   │   ├── plugins
 │   │   │   ├── feedback
 │   │   │   ├── hls-proxy
@@ -156,6 +157,8 @@
 │   │   │   ├── SelectMenu.vue
 │   │   │   ├── Select.stories.ts
 │   │   │   ├── Select.vue
+│   │   │   ├── Skeleton.stories.ts
+│   │   │   ├── Skeleton.vue
 │   │   │   ├── Spinner.stories.ts
 │   │   │   ├── Spinner.vue
 │   │   │   ├── Textarea.stories.ts
@@ -282,10 +285,14 @@
 │   │   │   ├── ListContainer.vue
 │   │   │   ├── ListRow.stories.ts
 │   │   │   ├── ListRow.vue
+│   │   │   ├── ListSkeleton.stories.ts
+│   │   │   ├── ListSkeleton.vue
+│   │   │   ├── modalHost.ts
 │   │   │   ├── ModalLayout.stories.ts
 │   │   │   ├── ModalLayout.vue
 │   │   │   ├── PageHeader.stories.ts
 │   │   │   ├── PageHeader.vue
+│   │   │   ├── PluginCardIcon.vue
 │   │   │   ├── ProgressBar.stories.ts
 │   │   │   ├── ProgressBar.vue
 │   │   │   ├── SearchInput.stories.ts
@@ -351,6 +358,7 @@
 │   │   ├── useFolderSync.ts
 │   │   ├── useItemHeight.ts
 │   │   ├── useKeyboardShortcuts.ts
+│   │   ├── useLibrarySearch.spec.ts
 │   │   ├── useLibrarySearch.ts
 │   │   ├── useMediaQuery.ts
 │   │   ├── useMediaSession.ts
@@ -389,8 +397,15 @@
 │   │   │   ├── index.ts
 │   │   │   └── manifest.ts
 │   │   ├── local
+│   │   │   ├── extension.ts
+│   │   │   ├── FileSystemService.spec.ts
 │   │   │   ├── FileSystemService.ts
+│   │   │   ├── index.spec.ts
 │   │   │   ├── index.ts
+│   │   │   ├── layoutMigration.spec.ts
+│   │   │   ├── layoutMigration.ts
+│   │   │   ├── LocalPluginCard.spec.ts
+│   │   │   ├── LocalPluginCard.vue
 │   │   │   ├── manifest.ts
 │   │   │   ├── persistence.ts
 │   │   │   ├── settings.ts
@@ -613,6 +628,7 @@
 │   │   │   ├── TelemetryService.ts
 │   │   │   └── types.ts
 │   │   └── ui
+│   │       ├── ModalService.spec.ts
 │   │       ├── ModalService.ts
 │   │       ├── ThemeService.spec.ts
 │   │       ├── ThemeService.ts
@@ -648,6 +664,8 @@
 │   │   ├── history.spec.ts
 │   │   ├── history.ts
 │   │   ├── playlists.ts
+│   │   ├── plugins.spec.ts
+│   │   ├── plugins.ts
 │   │   ├── uiSettings.downloadTarget.spec.ts
 │   │   ├── uiSettings.metadataProviderOrder.spec.ts
 │   │   └── uiSettings.sourcePriority.spec.ts
@@ -701,6 +719,8 @@
 │   │   ├── pluginDiagnostics.ts
 │   │   ├── pluralize.ts
 │   │   ├── sort.ts
+│   │   ├── tokenSimilarity.spec.ts
+│   │   ├── tokenSimilarity.ts
 │   │   ├── trackMatch.spec.ts
 │   │   ├── trackMatch.ts
 │   │   └── urlPath.ts
@@ -760,4 +780,4 @@
 ├── vitest.config.ts
 └── vitest.setup.ts
 
-103 directories, 658 files
+103 directories, 678 files
