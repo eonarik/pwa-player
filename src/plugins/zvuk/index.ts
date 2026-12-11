@@ -70,6 +70,20 @@ const zvukPlugin: LibrarySource = {
     // Stateless
   },
 
+  async checkSession(): Promise<'ok' | 'expired' | 'unavailable'> {
+    try {
+      const res = await fetch('/api/zvuk/health', {
+        method: 'GET',
+        signal: AbortSignal.timeout(5000),
+      });
+      if (!res.ok) return 'unavailable';
+      const data = (await res.json()) as { available?: boolean };
+      return data.available ? 'ok' : 'expired';
+    } catch {
+      return 'unavailable';
+    }
+  },
+
   async fetchMetadata(artist: string, title: string): Promise<FetchedMetadata | null> {
     try {
       const params = new URLSearchParams();

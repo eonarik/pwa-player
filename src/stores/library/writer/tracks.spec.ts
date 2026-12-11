@@ -156,3 +156,35 @@ describe('addTracks: пакетная привязка к папкам', () => {
     expect(library.getFolder(cloudFolder.id)?.trackIds).toEqual([]);
   });
 });
+
+describe('updateTrackMetadata: персистентность excludeFromMerge', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+  });
+
+  it('сохраняет флаг в треке и снимает его обратным patch', async () => {
+    const library = useLibraryStore();
+    const track = makeTrack([localSource(newFolderId())]);
+    library.tracks[track.id] = track;
+
+    await createLibraryWriter().updateTrackMetadata(track.id, { excludeFromMerge: true });
+    expect(library.tracks[track.id]?.excludeFromMerge).toBe(true);
+
+    await createLibraryWriter().updateTrackMetadata(track.id, { excludeFromMerge: false });
+    expect(library.tracks[track.id]?.excludeFromMerge).toBe(false);
+  });
+
+  it('не трогает остальные поля трека при установке флага', async () => {
+    const library = useLibraryStore();
+    const track = makeTrack([localSource(newFolderId())]);
+    library.tracks[track.id] = track;
+
+    await createLibraryWriter().updateTrackMetadata(track.id, { excludeFromMerge: true });
+
+    const updated = library.tracks[track.id];
+    expect(updated?.excludeFromMerge).toBe(true);
+    expect(updated?.artist).toBe('Artist');
+    expect(updated?.title).toBe('Title');
+    expect(updated?.duplicateTrackIds).toEqual([]);
+  });
+});

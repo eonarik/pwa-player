@@ -11,7 +11,7 @@ import TrackActions from '@/components/library/TrackActions.vue';
 import BatchAddToPlaylistButton from '@/components/library/BatchAddToPlaylistButton.vue';
 import Icon from '@/components/atoms/Icon.vue';
 import EmptyState from '@/components/molecules/EmptyState.vue';
-import Spinner from '@/components/atoms/Spinner.vue';
+import ListSkeleton from '@/components/molecules/ListSkeleton.vue';
 import { newTrackId, newTrackSourceId } from '@/types/ids';
 import type { Track } from '@/types/track';
 
@@ -158,9 +158,7 @@ function isCurrent(track: ZvukTrack): boolean {
 
     <div class="flex-1 overflow-y-auto">
       <div class="mx-auto w-full max-w-3xl p-2">
-        <div v-if="isLoading" class="flex justify-center py-10">
-          <Spinner size="lg" text="Ищем..." />
-        </div>
+        <ListSkeleton v-if="isLoading" />
 
         <EmptyState v-else-if="error" :title="error">
           <template #icon>

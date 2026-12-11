@@ -115,7 +115,7 @@ test.describe('Playlist Header (CUEI2)', () => {
 
     // Проверяем элементы модалки
     await expect(page.getByTestId('download-modal-tracks')).toBeVisible();
-    await expect(page.getByTestId('download-target-picker')).toBeVisible();
+    await expect(page.getByTestId('download-destination-picker')).toBeVisible();
 
     // Трек в списке (по тексту названия)
     await expect(page.getByTestId('download-modal-tracks')).toContainText('Track 1');
@@ -130,23 +130,20 @@ test.describe('Playlist Header (CUEI2)', () => {
   test('уже скачанный трек помечен in-target и не выбирается', async ({ page }) => {
     await openDownloadModal(page);
 
-    const checkbox = page.locator('[data-testid^="download-modal-check-"]');
-    await expect(checkbox).toBeDisabled();
+    // Чекбоксы треков (без «выбрать все»): оба disabled
+    const checkboxes = page.locator('[data-testid^="download-modal-check-"]:not([data-testid="download-modal-check-all"])');
+    await expect(checkboxes).toHaveCount(1);
+    await expect(checkboxes.first()).toBeDisabled();
     await expect(page.getByTestId('download-modal-status-in-target')).toBeVisible();
     await expect(page.getByTestId('download-modal-selected-count')).toContainText('0');
   });
 
-  test('пикер назначения открывается дропдауном и фиксирует выбор', async ({ page }) => {
+  test('пикер назначения показывает единственный источник и фиксирует выбор', async ({ page }) => {
     await openDownloadModal(page);
 
-    await page.getByTestId('download-target-trigger').click();
-    await expect(page.getByTestId('download-target-local')).toBeVisible();
-
-    await page.getByTestId('download-target-local').click();
-
-    // Дропдаун закрылся, выбор отражён в кнопке-триггере.
-    await expect(page.getByTestId('download-target-local')).toHaveCount(0);
-    await expect(page.getByTestId('download-target-label')).toContainText('Локальная папка');
+    // Единственный источник (local): пикер показывает текст вместо селекта.
+    await expect(page.getByTestId('download-destination-provider-label')).toContainText('Локальная папка');
+    await expect(page.getByTestId('download-destination-label')).toContainText('Локальная папка');
   });
 
   test('переименование открывает модалку с предзаполненным именем и сохраняет', async ({ page }) => {

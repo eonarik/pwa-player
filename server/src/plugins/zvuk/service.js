@@ -234,3 +234,30 @@ export async function getStreamUrl(trackId, userToken) {
   const url = await api.getStreamURL(trackId);
   return url;
 }
+
+/**
+ * Проверяет доступность токена: лёгкий GraphQL-запрос с лимитом 1.
+ * Ответ: { available, reason? } — reason: 'no_token' | 'invalid_token' | 'unavailable'.
+ */
+export async function health(userToken) {
+  let api;
+  try {
+    api = userToken ? new ZvukAPI(userToken) : getApi();
+  } catch {
+    return { available: false, reason: 'no_token' };
+  }
+
+  try {
+    await api.execute('getSearchAll', { query: 'a', limit: 1, tracks: true });
+    return { available: true };
+  } catch (err) {
+    const status = err.response?.status;
+    if (status === 401 || status === 403) {
+      return { available: false, reason: 'invalid_token' };
+    }
+    if (err.response || err instanceof RateLimitError) {
+      return { available: false, reason: 'invalid_token' };
+    }
+    return { available: false, reason: 'unavailable' };
+  }
+}

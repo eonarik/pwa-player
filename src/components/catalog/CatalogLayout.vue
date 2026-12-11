@@ -7,6 +7,7 @@ import SectionTitle from '@/components/molecules/SectionTitle.vue';
 import Icon from '@/components/atoms/Icon.vue';
 import Button from '@/components/atoms/Button.vue';
 import BottomSheet from '@/components/molecules/BottomSheet.vue';
+import ListSkeleton from '@/components/molecules/ListSkeleton.vue';
 
 withDefaults(
   defineProps<{
@@ -150,9 +151,7 @@ const isFiltersOpen = ref(false);
 
         <!-- Скроллируемый список -->
         <div class="flex-1 overflow-y-auto min-h-0 px-2">
-          <div v-if="isLoading && !isLoadingMore" class="flex justify-center py-10">
-            <Icon name="spinner" w="w-6" h="h-6" class="animate-spin text-fg-muted" />
-          </div>
+          <ListSkeleton v-if="isLoading && !isLoadingMore" />
           <div v-else-if="error" class="flex flex-col items-center justify-center gap-3 py-10 text-sm text-red-400">
             {{ error }}
             <slot name="error-action" />

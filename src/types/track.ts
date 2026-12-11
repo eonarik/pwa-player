@@ -82,4 +82,10 @@ export interface Track {
   trackNumber?: number;
   year?: number;
   genre?: string;
+
+  /**
+   * Пользователь отказался от слияния с этим треком (модалка метаданных).
+   * Мержер не связывает такой трек с другими: он остаётся отдельным.
+   */
+  excludeFromMerge?: boolean;
 }

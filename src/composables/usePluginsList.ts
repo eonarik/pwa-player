@@ -167,7 +167,7 @@ export function usePluginsList() {
     }
 
     for (const meta of metas) {
-      if (meta.manifest.isStateless) continue;
+      if (meta.manifest.isStateless && !meta.plugin.checkSession) continue;
       void checkSessionFor(meta.plugin, meta.manifest.id);
     }
   }

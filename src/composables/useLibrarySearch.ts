@@ -9,6 +9,10 @@ const DEBOUNCE_MS = 200;
 const MIN_TOKEN_LENGTH = 3;
 const MIN_WORD_LENGTH = 4;
 const MIN_REVERSE_PREFIX_LENGTH = 4;
+// Запросы короче порога ищутся только по строгому совпадению: fuzzy на
+// коротких строках даёт слишком много мусора. Транслит и раскладки уже
+// покрыты layoutVariants в getWords, поэтому строгий режим их учитывает.
+const STRICT_QUERY_MAX_LENGTH = 5;
 
 export interface ArtistGroup {
   artist: string;
@@ -49,31 +53,34 @@ export function useLibrarySearch(source: Ref<Track[]>, threshold = 0.5) {
     return haystacks.flatMap((h) => h.split(/\s+/)).filter(Boolean);
   }
 
-  function tokenMatchesWord(token: string, word: string): boolean {
+  function tokenMatchesWord(token: string, word: string, strict: boolean): boolean {
     if (word === token) return true;
+    if (strict) return false;
     if (word.startsWith(token)) return true;
     if (word.length >= MIN_REVERSE_PREFIX_LENGTH && token.startsWith(word)) return true;
     if (word.length < MIN_WORD_LENGTH) return false;
     return fuzzyMatch(token, word) >= threshold;
   }
 
-  function trackMatches(track: Track, tokens: string[]): boolean {
+  function trackMatches(track: Track, tokens: string[], strict: boolean): boolean {
     const words = getWords(track);
     if (words.length === 0) return false;
     return tokens.some((token) => {
       if (token.length < MIN_TOKEN_LENGTH) return false;
-      return words.some((word) => tokenMatchesWord(token, word));
+      return words.some((word) => tokenMatchesWord(token, word, strict));
     });
   }
 
-  function trackScore(track: Track, tokens: string[]): number {
+  function trackScore(track: Track, tokens: string[], strict: boolean): number {
     const words = getWords(track);
     if (words.length === 0) return 0;
     let best = 0;
     for (const token of tokens) {
       if (token.length < MIN_TOKEN_LENGTH) continue;
       for (const word of words) {
-        if (word === token || word.startsWith(token)) return 1;
+        if (word === token) return 1;
+        if (strict) continue;
+        if (word.startsWith(token)) return 1;
         if (word.length >= MIN_REVERSE_PREFIX_LENGTH && token.startsWith(word)) return 1;
         if (word.length < MIN_WORD_LENGTH) continue;
         const score = fuzzyMatch(token, word);
@@ -87,10 +94,11 @@ export function useLibrarySearch(source: Ref<Track[]>, threshold = 0.5) {
     const q = debouncedQuery.value.trim().toLowerCase();
     if (!q) return { tracks: [], groups: [] };
     const tokens = q.split(/\s+/).filter(Boolean);
+    const strict = q.length < STRICT_QUERY_MAX_LENGTH;
 
     const matched = source.value
-      .filter((track) => trackMatches(track, tokens))
-      .map((track) => ({ track, score: trackScore(track, tokens) }));
+      .filter((track) => trackMatches(track, tokens, strict))
+      .map((track) => ({ track, score: trackScore(track, tokens, strict) }));
 
     matched.sort((a, b) => b.score - a.score);
     const tracks = matched.map((m) => m.track);

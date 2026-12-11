@@ -381,7 +381,7 @@ test.describe('Yandex Disk: CRUD (edit-mode)', () => {
     const archiveOption = page.locator('[data-testid^="move-picker-folder-"]').filter({ hasText: 'Archive' }).first();
     await expect(archiveOption).toBeVisible({ timeout: 10000 });
     await archiveOption.click();
-    await page.getByTestId('move-picker-confirm').click();
+    await page.getByTestId('folder-tree-picker-confirm').click();
 
     expect(writes.some((w) => w.method === 'POST' && w.path === '/move')).toBe(true);
     expect(diskTree['Archive'].some((i) => i.name === 'Album 1')).toBe(true);
@@ -425,7 +425,7 @@ test.describe('Yandex Disk: CRUD (edit-mode)', () => {
     const rootOption = page.locator('[data-testid^="move-picker-folder-"]').filter({ hasText: 'Яндекс.Диск' }).first();
     await expect(rootOption).toBeVisible({ timeout: 10000 });
     await rootOption.click();
-    await page.getByTestId('move-picker-confirm').click();
+    await page.getByTestId('folder-tree-picker-confirm').click();
 
     expect(writes.some((w) => w.method === 'POST' && w.path === '/move')).toBe(true);
   });
@@ -507,7 +507,7 @@ test.describe('Yandex Disk: CRUD (edit-mode)', () => {
     await expect(albumRow.locator('text=внутри перемещаемой папки')).toBeVisible();
 
     // Выбрать muted нельзя — confirm disabled
-    const confirmBtn = page.getByTestId('move-picker-confirm');
+    const confirmBtn = page.getByTestId('folder-tree-picker-confirm');
     await musicRow.click();
     await albumRow.click();
     await expect(confirmBtn).toBeDisabled();

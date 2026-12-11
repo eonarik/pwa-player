@@ -7,7 +7,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
-import { useLibraryStore } from '@/stores/library';
+import { useLibraryStore, createLibraryWriter } from '@/stores/library';
 import { metadataService } from '@/services/metadata/MetadataService';
 import { getPluginName } from '@/plugins/lookup';
 import ModalLayout from '@/components/molecules/ModalLayout.vue';
@@ -74,19 +74,16 @@ const groups = computed<Track[][]>(() => {
 /** Выбор основного трека в группе: groupId → primaryId. */
 const primaryByGroup = ref<Map<number, TrackId>>(new Map());
 
-/** Исключённые кандидаты (не склеивать): groupId → Set<trackId>. */
-const excludedByGroup = ref<Map<number, Set<TrackId>>>(new Map());
-
 function resetSelections() {
   const next = new Map<number, TrackId>();
-  const excluded = new Map<number, Set<TrackId>>();
   groups.value.forEach((group, idx) => {
-    const id = metadataService.pickPrimaryTrackId(group.map((t) => t.id));
+    // Исключённые флагом excludeFromMerge не могут быть основным:
+    // иначе applyAll склеил бы остальные треки в «исключённый».
+    const eligible = group.filter((t) => !t.excludeFromMerge);
+    const id = metadataService.pickPrimaryTrackId((eligible.length > 0 ? eligible : group).map((t) => t.id));
     if (id) next.set(idx, id);
-    excluded.set(idx, new Set());
   });
   primaryByGroup.value = next;
-  excludedByGroup.value = excluded;
 }
 
 watch(groups, resetSelections, { immediate: true });
@@ -103,18 +100,16 @@ function primaryTrackOf(group: Track[], groupIdx: number): Track {
   return group.find((t) => t.id === id) ?? group[0]!;
 }
 
-/** Кандидаты в выпадашке: все, кроме текущего основного и исключённых. */
+/** Кандидаты в выпадашке: все, кроме текущего основного и исключённых флагом. */
 function candidatesOf(group: Track[], groupIdx: number): Track[] {
   const primaryId = primaryByGroup.value.get(groupIdx) ?? group[0]?.id;
-  const excluded = excludedByGroup.value.get(groupIdx);
-  return group.filter((t) => t.id !== primaryId && !excluded?.has(t.id));
+  return group.filter((t) => t.id !== primaryId && !t.excludeFromMerge);
 }
 
 /** Треки, которые пользователь решил не склеивать (отобразить отдельно). */
 function excludedTracksOf(group: Track[], groupIdx: number): Track[] {
-  const excluded = excludedByGroup.value.get(groupIdx);
-  if (!excluded || excluded.size === 0) return [];
-  return group.filter((t) => excluded.has(t.id));
+  const primaryId = primaryByGroup.value.get(groupIdx);
+  return group.filter((t) => t.excludeFromMerge && t.id !== primaryId);
 }
 
 /** Отображаемое имя источника трека. */
@@ -127,30 +122,21 @@ function setPrimary(groupIdx: number, trackId: TrackId) {
   primaryByGroup.value.set(groupIdx, trackId);
 }
 
-function excludeCandidate(groupIdx: number, trackId: TrackId) {
-  let set = excludedByGroup.value.get(groupIdx);
-  if (!set) {
-    set = new Set();
-    excludedByGroup.value.set(groupIdx, set);
-  }
-  set.add(trackId);
-  // Пересоздаём Map для реактивности Vue
-  excludedByGroup.value = new Map(excludedByGroup.value);
+// Исключение персистентно: флаг excludeFromMerge живёт в библиотеке,
+// поэтому мержер не будет повторно предлагать трек в кандидаты на склейку.
+function excludeCandidate(trackId: TrackId) {
+  void createLibraryWriter().updateTrackMetadata(trackId, { excludeFromMerge: true });
 }
 
-function restoreCandidate(groupIdx: number, trackId: TrackId) {
-  const set = excludedByGroup.value.get(groupIdx);
-  if (!set) return;
-  set.delete(trackId);
-  excludedByGroup.value = new Map(excludedByGroup.value);
+function restoreCandidate(trackId: TrackId) {
+  void createLibraryWriter().updateTrackMetadata(trackId, { excludeFromMerge: false });
 }
 
 function applyAll() {
   groups.value.forEach((group, idx) => {
     const primaryId = primaryByGroup.value.get(idx);
     if (!primaryId) return;
-    const excluded = excludedByGroup.value.get(idx);
-    const duplicateIds = group.filter((t) => t.id !== primaryId && !excluded?.has(t.id)).map((t) => t.id);
+    const duplicateIds = group.filter((t) => t.id !== primaryId && !t.excludeFromMerge).map((t) => t.id);
     if (duplicateIds.length === 0) return;
     metadataService.applyDuplicates(primaryId, duplicateIds);
   });
@@ -262,7 +248,7 @@ function applyAll() {
                 class="shrink-0 rounded-btn border border-transparent px-2 py-1 text-[10px] text-fg-muted opacity-0 transition hover:border-active hover:text-active group-hover:opacity-100"
                 :data-testid="`dup-exclude-${track.id}`"
                 title="Не склеивать этот трек"
-                @click.stop="excludeCandidate(groupIdx, track.id)"
+                @click.stop="excludeCandidate(track.id)"
               >
                 Не склеивать
               </button>
@@ -294,7 +280,7 @@ function applyAll() {
               type="button"
               class="shrink-0 rounded-btn px-2 py-0.5 text-[10px] text-active transition hover:underline"
               :data-testid="`dup-restore-${track.id}`"
-              @click="restoreCandidate(groupIdx, track.id)"
+              @click="restoreCandidate(track.id)"
             >
               Вернуть
             </button>

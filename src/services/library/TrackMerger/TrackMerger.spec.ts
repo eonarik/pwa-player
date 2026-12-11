@@ -175,4 +175,48 @@ describe('TrackMerger', () => {
       expect(result.track.metadataCandidates).toHaveLength(0);
     });
   });
+
+  describe('Исключение из слияния (excludeFromMerge)', () => {
+    it('НЕ ДОЛЖЕН связывать soft-match с исключённым треком', () => {
+      const existing = makeExistingTrack({
+        artist: 'The Beatles',
+        title: 'Song',
+        excludeFromMerge: true,
+      });
+      const incoming = makeIncomingPayload({ artist: 'The Beatles', title: 'Song (Remaster)' });
+
+      const ctx: MergeContext = {
+        libraryIndex: buildLibraryIndex([existing]),
+        existingAlbums: [],
+        threshold: 0.75,
+      };
+      const result = merge(incoming, ctx);
+
+      // Без флага эта пара дала бы linked-duplicate — флаг отменяет связь
+      expect(result.action).toBe('created');
+      expect(result.matchedTrackId).toBeNull();
+      expect(result.track.duplicateTrackIds).toEqual([]);
+    });
+
+    it('НЕ ДОЛЖЕН влиять на строгий мёрж: идентичный трек всё равно склеивается', () => {
+      const existing = makeExistingTrack({
+        artist: 'Radiohead',
+        title: 'Creep',
+        excludeFromMerge: true,
+      });
+      const incoming = makeIncomingPayload({ artist: 'Radiohead', title: 'Creep' });
+
+      const ctx: MergeContext = {
+        libraryIndex: buildLibraryIndex([existing]),
+        existingAlbums: [],
+        threshold: 0.75,
+      };
+      const result = merge(incoming, ctx);
+
+      // Флаг отменяет только предложение склейки дубликатов (soft-match),
+      // строгий мёрж одного и того же файла не затрагивает
+      expect(result.action).toBe('merged-strict');
+      expect(result.matchedTrackId).toBe(existing.id);
+    });
+  });
 });

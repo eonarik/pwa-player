@@ -69,6 +69,7 @@ export interface LibraryWriter {
         | 'metadataCandidates'
         | 'hasMetadataEdits'
         | 'metaSource'
+        | 'excludeFromMerge'
       >
     >,
   ): Promise<void>;

@@ -1,13 +1,28 @@
 // server/src/plugins/zvuk/routes.js
 
 import { Router } from 'express';
-import { searchAll, getStreamUrl, searchMetadataStrict } from './service.js';
+import { searchAll, getStreamUrl, searchMetadataStrict, health } from './service.js';
 import { RateLimitError } from './sberzvuk-api.js';
 import { logger } from '../../shared/logger.js';
 import { Readable } from 'stream';
 import { getErrorStatus } from '../../shared/errors.js';
 
 export const zvukRoutes = Router();
+
+zvukRoutes.get('/health', async (req, res) => {
+  const userToken = req.headers['x-zvuk-token'];
+
+  try {
+    const result = await health(userToken);
+    if (result.available) {
+      return res.json(result);
+    }
+    return res.status(401).json(result);
+  } catch (err) {
+    logger.error(`[zvuk] health error: ${err.message?.slice(0, 200)}`);
+    return res.status(500).json({ available: false, reason: 'unavailable' });
+  }
+});
 
 zvukRoutes.get('/search', async (req, res) => {
   const query = req.query.q;

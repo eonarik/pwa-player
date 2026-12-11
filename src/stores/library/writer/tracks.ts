@@ -191,6 +191,7 @@ export function updateTrackMetadata(
       | 'metadataCandidates'
       | 'hasMetadataEdits'
       | 'metaSource'
+      | 'excludeFromMerge'
     >
   >,
 ): void {

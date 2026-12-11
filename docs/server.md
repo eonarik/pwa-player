@@ -86,6 +86,7 @@ server/src/
 | GET    | `/zvuk/search?q=&types=`        | Поиск треков/альбомов/артистов   |
 | GET    | `/zvuk/metadata?artist=&title=` | СтRICT поиск для автоподстановки |
 | GET    | `/zvuk/stream?id=`              | Прокси стрима (get stream URL)   |
+| GET    | `/zvuk/health`                  | Проверка доступности токена      |
 
 Заголовки: `x-zvuk-token` для аутентификации.
 

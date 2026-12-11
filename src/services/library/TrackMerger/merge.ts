@@ -208,6 +208,37 @@ export function merge(incoming: PluginTrackPayload, ctx: MergeContext): MergeRes
   const albumRes = resolveAlbumByName(incoming.album, incoming.artist, incoming.coverUrl, ctx.existingAlbums);
   const albumId: AlbumId | null = albumRes?.album.id ?? null;
 
+  // Пользователь мог пометить найденный трек как «не склеивать»
+  // (excludeFromMerge) в модалке «Похожие треки». Тогда не создаём
+  // linked-duplicate — трек остаётся физически отдельным и в последующих
+  // прогонах мержера не будет предложен кандидатами на склейку.
+  if (bestMatch.excludeFromMerge) {
+    const track: Track = {
+      id: newTrackId(),
+      pluginId: source.pluginId,
+      artist: incoming.artist,
+      title: incoming.title,
+      albumId,
+      coverUrl: albumId ? null : incoming.coverUrl,
+      sources: isVoidSource ? [] : [source],
+      metadataCandidates: [],
+      duplicateTrackIds: [],
+      raw,
+      hasId3Tags: incoming.hasId3Tags,
+      metaSource: incoming.metaSource,
+      hasMetadataEdits: incoming.hasMetadataEdits,
+      duration: incoming.duration,
+      codec: incoming.codec,
+    };
+
+    return {
+      track,
+      action: 'created',
+      album: albumRes?.album ?? null,
+      matchedTrackId: null,
+    };
+  }
+
   // Soft-совпадение: создаём физический трек и прописываем симметричную связь
   // дубликатов. Пользователь выберет основного в модалке «Похожие треки»,
   // после чего mergeTrackInto склеит пару. Метаданные при этом не дублируются
