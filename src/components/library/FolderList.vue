@@ -26,7 +26,8 @@ async function openFolder(folder: FolderRef): Promise<void> {
   if (needsScan(folder) || isError(folder)) {
     try {
       const plugin = await loadPlugin(pluginId);
-      if (plugin.scanFolder) {
+      // Отключённый источник не синхронизируется с облаком — переходим без скана.
+      if (plugin.scanFolder && !plugin.isDisconnected?.()) {
         const context = createPluginContext(pluginId);
         await plugin.scanFolder(context, folder.id, { recursive: true, force: true });
       }

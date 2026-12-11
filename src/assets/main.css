@@ -65,13 +65,22 @@ html {
   background: #091227;
 }
 
-/* Верхний/нижний отступ для iPhone notch и home-indicator */
+/* Верхний/нижний отступ для iPhone notch и home-indicator.
+   Переменные --safe-top/--safe-bottom определены в index.html */
 .app-safe-top {
-  padding-top: calc(env(safe-area-inset-top, 0px) + calc(var(--spacing) * 2));
+  padding-top: calc(var(--safe-top, 0px) + calc(var(--spacing) * 2));
 }
 
 .app-safe-bottom {
-  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + calc(var(--spacing) * 2));
+  padding-bottom: calc(var(--safe-bottom, 0px) + calc(var(--spacing) * 2));
+}
+
+/* Android: safe area не нужна, горизонтальный скролл убираем.
+   Класс ставится по UA в index.html, iPhone не затрагивается */
+html.platform-android {
+  --safe-top: 0px;
+  --safe-bottom: 0px;
+  overflow-x: clip;
 }
 
 /* --- Скроллбар ------------------------------------------------------ */

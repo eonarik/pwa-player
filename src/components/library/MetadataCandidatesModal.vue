@@ -182,7 +182,7 @@ function applyAll() {
                     />
                   </div>
                   <div class="min-w-0">
-                    <p class="truncate text-sm font-medium text-fg">
+                    <p class="line-clamp-2 break-words text-sm font-medium text-fg">
                       {{ primaryTrackOf(group, groupIdx).artist }} — {{ primaryTrackOf(group, groupIdx).title }}
                     </p>
                     <p class="truncate text-xs text-fg-muted">
@@ -234,7 +234,7 @@ function applyAll() {
                 </div>
 
                 <div class="min-w-0 flex-1">
-                  <p class="truncate text-sm text-fg">{{ track.artist }} — {{ track.title }}</p>
+                  <p class="line-clamp-2 break-words text-sm text-fg">{{ track.artist }} — {{ track.title }}</p>
                   <p class="truncate text-xs text-fg-muted">
                     {{ getAlbumName(track) }}
                     <span class="text-fg-subtle mx-1">·</span>
@@ -273,7 +273,7 @@ function applyAll() {
               />
               <CoverImage v-else :src="track.coverUrl" :alt="track.title" fallback-icon-class="h-3 w-3" />
             </div>
-            <p class="min-w-0 flex-1 truncate text-xs text-fg-muted line-through">
+            <p class="min-w-0 flex-1 line-clamp-2 break-words text-xs text-fg-muted line-through">
               {{ track.artist }} — {{ track.title }}
             </p>
             <button

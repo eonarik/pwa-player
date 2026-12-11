@@ -8,6 +8,7 @@ import Icon from '@/components/atoms/Icon.vue';
 import Toggle from '@/components/atoms/Toggle.vue';
 import { getExtensionFolderActions } from '@/plugins/extensions';
 import { toastService } from '@/services/ui/ToastService';
+import { sortService } from '@/services/sort/SortService';
 import { urlPathToSegments } from '@/utils/urlPath';
 import PlaylistSubmenu from '@/components/library/PlaylistSubmenu.vue';
 import { useBatchDownload } from '@/composables/useBatchDownload';
@@ -54,7 +55,7 @@ const {
   pendingCount,
   download,
   cancel: cancelDownload,
-} = useBatchDownload(computed(() => props.subtreeTracks));
+} = useBatchDownload(computed(() => sortService.sort(props.subtreeTracks)));
 
 const downloadLabel = computed(() => {
   if (isDownloading.value) {

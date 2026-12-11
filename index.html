@@ -12,6 +12,13 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="mobile-web-app-capable" content="yes" />
+    <script>
+      // Android: safe area не нужна (система сама учитывает статус-бар),
+      // класс включает CSS-переопределения в main.css. iPhone не затрагивается.
+      if (/android/i.test(navigator.userAgent)) {
+        document.documentElement.classList.add('platform-android');
+      }
+    </script>
     <link
       href="https://fonts.googleapis.com/css2?family=Merriweather:wght@400..700&display=swap"
       rel="stylesheet"
@@ -59,6 +66,12 @@
         min-height: 100vh;
       }
 
+      /* Инсеты safe area; на Android обнуляются классом .platform-android */
+      :root {
+        --safe-top: env(safe-area-inset-top, 0px);
+        --safe-bottom: env(safe-area-inset-bottom, 0px);
+      }
+
       .app-boot-loader {
         position: fixed;
         inset: 0;
@@ -91,7 +104,7 @@
       .app-build-info {
         position: fixed;
         right: 12px;
-        bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+        bottom: calc(12px + var(--safe-bottom, 0px));
         font-size: 16px;
         color: rgba(234, 240, 255, 0.35);
         font-variant-numeric: tabular-nums;

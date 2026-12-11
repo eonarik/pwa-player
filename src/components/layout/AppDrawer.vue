@@ -65,7 +65,7 @@ const allMenuItems = computed<MenuItem[]>(() => {
           <IconButton icon="x" variant="ghost" size="md" label="Закрыть меню" @click="emit('close')" />
         </div>
 
-        <nav class="flex flex-1 flex-col gap-1 overflow-y-auto px-4 py-2 pb-[env(safe-area-inset-bottom)]">
+        <nav class="flex flex-1 flex-col gap-1 overflow-y-auto px-4 py-2 pb-[var(--safe-bottom,0px)]">
           <template v-for="item in allMenuItems" :key="item.route || item.label">
             <RouterLink
               v-if="item.route"

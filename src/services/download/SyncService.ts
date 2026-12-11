@@ -43,6 +43,8 @@ class SyncService {
     try {
       const plugin = await loadPlugin(pluginIdFromSource(pluginId));
       if (!plugin.scanDownloadDir || !plugin.canDownload) return;
+      // Отключённый источник не синхронизируется — сканирование не нужно.
+      if (plugin.isDisconnected?.()) return;
 
       const targetDir = await downloadSpaceService.getPluginDir(pluginId);
       const scanResult = await downloadOrchestrator.scan(pluginId);
@@ -120,6 +122,8 @@ class SyncService {
 
           const plugin = await loadPlugin(pluginIdFromSource(manifest.id));
           if (!plugin.canDownload || !plugin.scanDownloadDir) continue;
+          // Отключённый источник не синхронизируется — сканирование не нужно.
+          if (plugin.isDisconnected?.()) continue;
 
           const targetDir = await downloadSpaceService.getPluginDir(manifest.id);
           const scanResult = await downloadOrchestrator.scan(manifest.id);

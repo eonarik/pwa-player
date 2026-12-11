@@ -111,7 +111,7 @@ const remoteCount = computed(() => {
       />
       <IconButton
         v-if="remoteCount > 0"
-        icon="warning"
+        icon="cloud-check"
         label="Внешние метаданные"
         @click="isRemoteOpen = true"
       />

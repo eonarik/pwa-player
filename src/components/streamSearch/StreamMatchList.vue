@@ -93,8 +93,8 @@ function pluginShortName(pluginId: string): string {
       </div>
 
       <div class="min-w-0 flex-1 text-xs">
-        <p class="truncate text-sm text-fg">{{ g.track.artist }} — {{ g.track.title }}</p>
-        <p class="truncate text-fg-muted">
+        <p class="line-clamp-2 break-words text-sm text-fg">{{ g.track.artist }} — {{ g.track.title }}</p>
+        <p class="line-clamp-2 break-words text-fg-muted">
           <Icon name="arrow-down" w="w-3" h="w-3" class="inline align-text-bottom text-fg-subtle" />
           {{ activeMatch(g).candidate.artist }} — {{ activeMatch(g).candidate.title }}
         </p>

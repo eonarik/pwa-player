@@ -4,7 +4,7 @@ import { ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { useLibraryStore, createLibraryWriter } from '@/stores/library';
 import { usePlayerStore } from '@/stores/player';
-import { loadPlugin, pluginIdFromSource } from '@/plugins/registry';
+import { loadPlugin, pluginIdFromSource, setPluginDisconnected } from '@/plugins/registry';
 import { createPluginContext } from '@/plugins/context';
 import { toastService } from '@/services/ui/ToastService';
 import { audioService } from '@/services/audio/AudioService';
@@ -24,6 +24,7 @@ export interface OpenPluginOptions {
 export async function disconnectPluginById(pluginId: string): Promise<void> {
   const plugin = await loadPlugin(pluginId);
   await plugin.disconnect(createPluginContext(pluginId));
+  setPluginDisconnected(pluginId, true);
 
   // Останавливаем плеер, если текущий трек был из этого плагина.
   const player = usePlayerStore();
@@ -66,11 +67,17 @@ export function usePluginActions({ onReload }: { onReload: () => Promise<void> }
       snapshot = await plugin.restoreFromLocalFiles(context);
     }
 
-    if (!snapshot) {
+    // Отключённый источник не синхронизируется с облаком:
+    // только локальные файлы, без fallback на plugin.load().
+    if (!snapshot && !plugin.isDisconnected?.()) {
       snapshot = await plugin.load(context);
     }
 
-    // Добавляем проверку
+    if (!snapshot) {
+      toastService.error(`Источник «${manifest.name}» пуст`);
+      return;
+    }
+
     if (!snapshot.alreadyApplied) {
       await writer.setLibrary(snapshot, manifest.id);
     }
@@ -95,6 +102,9 @@ export function usePluginActions({ onReload }: { onReload: () => Promise<void> }
     isLoading.value = row.manifest.id;
     try {
       await doOpenPlugin(row, options);
+    } catch (err) {
+      logger.error('[plugin-actions] open failed', err);
+      toastService.error(err instanceof Error ? err.message : 'Не удалось открыть источник');
     } finally {
       isLoading.value = null;
     }
@@ -107,6 +117,9 @@ export function usePluginActions({ onReload }: { onReload: () => Promise<void> }
       const plugin = await loadPlugin(row.manifest.id);
       const context = createPluginContext(row.manifest.id);
       await plugin.connect(context);
+      // Кеш «отключён» в реестре инвалидируется только через setPluginDisconnected,
+      // иначе оценка воспроизводимости треков остаётся «нужен reconnect»
+      setPluginDisconnected(row.manifest.id, false);
       toastService.success(`Источник «${row.manifest.name}» подключён`);
       await onReload();
       await doOpenPlugin(row);

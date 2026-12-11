@@ -14,6 +14,10 @@ export async function restoreFromLocalFilesImpl(
   context: PluginContext,
   storage: PluginStorage,
 ): Promise<PluginSnapshot | null> {
+  // Читаем pathMap/foldersCache только после загрузки хранилища,
+  // иначе setPathMap затрёт существующие данные пустой картой.
+  await storage.load();
+
   const targetDir = await context.getDownloadDir?.();
   if (!targetDir) return null;
 

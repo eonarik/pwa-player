@@ -62,7 +62,7 @@ function onVolumeInput(e: Event) {
 </script>
 
 <template>
-  <footer class="relative w-full bg-bg radio-grille-bg pb-[env(safe-area-inset-bottom)]">
+  <footer class="relative w-full bg-bg radio-grille-bg pb-[var(--safe-bottom,0px)]">
     <!-- Прогресс -->
     <PlayerProgressBar
       v-if="!isLive"

@@ -46,7 +46,7 @@ const emit = defineEmits<{ (e: 'toggle', trackId: TrackId): void }>();
 
       <div class="min-w-0 flex-1">
         <span
-          class="block truncate text-sm"
+          class="line-clamp-2 break-words text-sm"
           :title="row.track.artist + ' — ' + row.track.title"
         >
           {{ row.track.artist }} - {{ row.track.title }}
