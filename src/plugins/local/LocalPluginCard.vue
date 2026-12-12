@@ -1,8 +1,11 @@
 <!-- src/plugins/local/LocalPluginCard.vue -->
 
 <script setup lang="ts">
+import Button from '@/components/atoms/Button.vue';
+import IconButton from '@/components/atoms/IconButton.vue';
 import PluginCardIcon from '@/components/molecules/PluginCardIcon.vue';
 import type { DisplayPlugin, SessionStatus } from '@/composables/usePluginsList';
+import { useMediaQuery } from '@vueuse/core';
 import { computed } from 'vue';
 
 const props = defineProps<{
@@ -29,15 +32,13 @@ const statusText = computed(() => {
   if (!props.plugin.isDisconnected) return 'Подключено';
   return 'Отключено';
 });
+
+const isMobile = useMediaQuery('(max-width: 768px)');
 </script>
 
 <template>
   <div class="flex items-center gap-4">
-    <PluginCardIcon
-      :icon="plugin.manifest.icon"
-      :name="plugin.manifest.name"
-      :is-opening="isOpening"
-    />
+    <PluginCardIcon :icon="plugin.manifest.icon" :name="plugin.manifest.name" :is-opening="isOpening" />
 
     <div class="min-w-0 flex-1">
       <p class="truncate text-sm font-medium text-fg">
@@ -46,39 +47,24 @@ const statusText = computed(() => {
       <p class="truncate text-xs text-fg-muted">
         {{ statusText }}
       </p>
-      <!-- Управление и отключение вынесены в настройки плагина -->
-      <button
-        v-if="isConnected"
-        type="button"
-        class="truncate text-xs text-fg-muted underline-offset-2 transition hover:text-fg hover:underline"
-        data-testid="plugin-open-settings"
-        @click="emit('open-settings')"
-      >
-        Управление папками и отключение
-      </button>
     </div>
 
     <div class="flex shrink-0 items-center gap-2">
       <!-- Подключен: добавить ещё папку + открыть -->
       <template v-if="isConnected">
-        <button
-          type="button"
-          class="rounded-btn bg-card-bg px-3 py-2 text-xs text-fg-muted transition hover:bg-hover-bg hover:text-fg disabled:opacity-50 disabled:cursor-not-allowed"
+        <IconButton
+          v-if="isMobile"
+          icon="folder"
           :disabled="isChecking || isOpening"
-          data-testid="plugin-connect"
+          data-testid="plugin-open-settings"
           @click="emit('open-settings')"
-        >
+        />
+        <Button v-else :disabled="isChecking || isOpening" data-testid="plugin-connect" @click="emit('open-settings')">
           Добавить ещё папку
-        </button>
-        <button
-          type="button"
-          class="rounded-btn bg-accent px-4 py-2 text-sm font-medium text-bg transition hover:bg-accent-hover disabled:opacity-50 disabled:cursor-not-allowed"
-          :disabled="isChecking || isOpening"
-          data-testid="plugin-open"
-          @click="emit('open')"
-        >
+        </Button>
+        <Button variant="primary" :disabled="isChecking || isOpening" data-testid="plugin-open" @click="emit('open')">
           Открыть
-        </button>
+        </Button>
       </template>
 
       <!-- Отключен: одна кнопка добавить папку -->

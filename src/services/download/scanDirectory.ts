@@ -23,6 +23,8 @@ export async function scanDirectory(dir: FileSystemDirectoryHandle, prefix = '')
         result.set(path, { handle: entry, size: file.size });
       } catch (err) {
         logger.warn(`[scan] failed to read file "${entry.name}"`, err);
+        // Ошибка чтения отдельного файла не должна приводить к сбросу всей структуры
+        // Просто игнорируем файл и продолжаем сканирование
       }
     } else if (entry.kind === 'directory') {
       const childPrefix = prefix ? `${prefix}/${entry.name}` : entry.name;

@@ -72,6 +72,31 @@ export const QUERIES = {
     }
   `,
 
+  getPlaylists: `
+    query getPlaylists($ids: [ID!]!) {
+      getPlaylists(ids: $ids) {
+        id
+        title
+        isPublic
+        duration
+        userId
+        updated
+      }
+    }
+  `,
+
+  getPlaylistTracks: `
+    query getPlaylistTracks($id: ID!, $limit: Int = 100, $offset: Int = 0) {
+      playlistTracks(id: $id, limit: $limit, offset: $offset) {
+        id
+        title
+        duration
+        artists { id title }
+        release { id title }
+      }
+    }
+  `,
+
   getTracks: `
     query getTracks($ids: [ID!]!) {
       getTracks(ids: $ids) {

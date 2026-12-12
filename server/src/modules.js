@@ -10,6 +10,7 @@ import * as hlsProxy from './plugins/hls-proxy/index.js';
 import * as zvuk from './plugins/zvuk/index.js';
 import * as telemetry from './plugins/telemetry/index.js';
 import * as radio from './plugins/radio/index.js';
+import * as playlistImport from './playlist-import/index.js';
 
 const MODULES = [
   { prefix: core.prefix, router: core.router },
@@ -22,6 +23,7 @@ const MODULES = [
   { prefix: zvuk.prefix, router: zvuk.router },
   { prefix: telemetry.prefix, router: telemetry.router },
   { prefix: radio.prefix, router: radio.router },
+  { prefix: playlistImport.prefix, router: playlistImport.router },
 ];
 
 export function mountModules(app) {

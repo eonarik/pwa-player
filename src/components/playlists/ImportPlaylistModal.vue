@@ -5,11 +5,14 @@ import { ref, watch } from 'vue';
 import ModalLayout from '@/components/molecules/ModalLayout.vue';
 import Button from '@/components/atoms/Button.vue';
 import Icon from '@/components/atoms/Icon.vue';
+import Input from '@/components/atoms/Input.vue';
 import Spinner from '@/components/atoms/Spinner.vue';
 import { toastService } from '@/services/ui/ToastService';
+import { usePlaylistsStore } from '@/stores/playlists';
 import {
   parsePlaylistText,
   importPlaylist,
+  uniquePlaylistName,
   type ParsedPlaylist,
   type ImportStats,
 } from '@/services/playlists/ImportService';
@@ -26,8 +29,25 @@ const fileName = ref<string | null>(null);
 const isImporting = ref(false);
 const isParsing = ref(false);
 const parsed = ref<ParsedPlaylist | null>(null);
+const playlistName = ref('');
 const parseError = ref('');
 const fileInputRef = ref<HTMLInputElement | null>(null);
+
+const playlists = usePlaylistsStore();
+
+const takenNames = (): Set<string> =>
+  new Set(playlists.sortedPlaylists.map((p) => p.name.trim().toLowerCase()));
+
+/** Пустое поле имени не даёт импортировать: суффикс подбирается по непустому имени. */
+const isNameInvalid = (): boolean => !playlistName.value.trim();
+
+/** Имя занято — показываем, под каким именем плейлист будет создан. */
+const nameCollision = (): string | null => {
+  const trimmed = playlistName.value.trim();
+  if (!trimmed) return null;
+  const unique = uniquePlaylistName(trimmed, takenNames());
+  return unique === trimmed ? null : unique;
+};
 
 async function processText(text: string, name?: string) {
   if (!text.trim()) return;
@@ -38,12 +58,13 @@ async function processText(text: string, name?: string) {
   isParsing.value = true;
   try {
     const result = await parsePlaylistText(text, name?.replace(/\.[^.]+$/, '') || 'Импортированный плейлист');
-    if (result) {
-      parsed.value = result;
+    if (result.ok) {
+      parsed.value = result.playlist;
+      playlistName.value = result.playlist.name;
       parseError.value = '';
     } else {
       parsed.value = null;
-      parseError.value = 'Не удалось распознать формат.';
+      parseError.value = result.message;
     }
   } finally {
     isParsing.value = false;
@@ -82,15 +103,16 @@ function openManual() {
   mode.value = 'manual';
   rawText.value = '';
   parsed.value = null;
+  playlistName.value = '';
   parseError.value = '';
 }
 
 async function doImport() {
-  if (!parsed.value || isImporting.value) return;
+  if (!parsed.value || isImporting.value || isNameInvalid()) return;
   isImporting.value = true;
   try {
-    const result = await importPlaylist(parsed.value);
-    toastService.success(`Плейлист «${parsed.value.name}» создан`);
+    const result = await importPlaylist({ ...parsed.value, name: playlistName.value.trim() });
+    toastService.success(`Плейлист «${result.playlistName}» создан`);
     emit('imported', result);
     emit('close');
   } catch {
@@ -115,8 +137,13 @@ watch(rawText, (val) => {
     isParsing.value = true;
     try {
       const res = await parsePlaylistText(val);
-      parsed.value = res;
-      parseError.value = res ? '' : 'Неизвестный формат';
+      if (res.ok) {
+        parsed.value = res.playlist;
+        parseError.value = '';
+      } else {
+        parsed.value = null;
+        parseError.value = res.message;
+      }
     } finally {
       isParsing.value = false;
     }
@@ -171,6 +198,18 @@ watch(rawText, (val) => {
           <p class="text-xs text-fg-muted">Открыть текстовое поле</p>
         </div>
       </button>
+
+      <!-- Дополнительные варианты импорта -->
+      <div class="mt-4 pt-4 border-t border-border border-hover-bg">
+        <p class="text-sm text-fg-muted mb-2">Поддерживаемые форматы:</p>
+        <ul class="text-xs text-fg-muted space-y-1">
+          <li>• M3U, JSON (стандартные форматы)</li>
+          <li>• CUEI1: (внутренний формат)</li>
+          <li>• Yandex Music URL</li>
+          <li>• SberZvuk URL</li>
+          <li>• Spotify, YouTube (в разработке)</li>
+        </ul>
+      </div>
     </div>
 
     <!-- ЭКРАН 2: Ручной ввод / Предпросмотр -->
@@ -181,24 +220,43 @@ watch(rawText, (val) => {
 
       <textarea
         v-model="rawText"
-        placeholder="Вставьте код CUEI1:, M3U или JSON сюда..."
+        placeholder="Вставьте код CUEI1:, M3U или JSON сюда...&#10;Или URL Spotify, YouTube, Yandex Music или SberZvuk..."
         class="h-40 w-full resize-none rounded-btn bg-card-bg px-3 py-2 font-mono text-xs text-fg focus:bg-hover-bg focus:outline-none"
       />
 
       <div v-if="isParsing" class="text-sm text-fg-muted flex items-center gap-2">
         <Spinner size="sm" /> Распознавание...
       </div>
-      <div v-else-if="parsed" class="rounded-btn bg-active/10 px-3 py-2 text-sm text-active">
-        Распознан: <b>{{ parsed.name }}</b> ({{ parsed.tracks.length }} треков)
-      </div>
-      <div v-else-if="parseError" class="rounded-btn bg-red-500/10 px-3 py-2 text-sm text-red-400">
-        {{ parseError }}
+      <template v-else>
+        <div v-if="parsed" class="rounded-btn bg-active/10 px-3 py-2 text-sm text-active">
+          Распознано: <b>{{ parsed.tracks.length }}</b> треков
+        </div>
+        <div
+          v-else-if="parseError"
+          class="rounded-btn bg-red-500/10 px-3 py-2 text-sm text-red-400"
+          data-testid="import-playlist-error"
+        >
+          {{ parseError }}
+        </div>
+      </template>
+
+      <div v-if="parsed" class="flex flex-col gap-1">
+        <label for="import-playlist-name" class="text-xs text-fg-muted">Название плейлиста</label>
+        <Input id="import-playlist-name" v-model="playlistName" placeholder="Название плейлиста" />
+        <p
+          v-if="nameCollision()"
+          class="text-xs text-fg-muted"
+          data-testid="import-playlist-name-collision"
+        >
+          Плейлист с таким названием уже есть. Будет создан «{{ nameCollision() }}».
+        </p>
+        <p v-else-if="isNameInvalid()" class="text-xs text-red-400">Введите название</p>
       </div>
 
       <div class="mt-2 flex justify-end gap-2">
         <Button
           variant="primary"
-          :disabled="!parsed || isImporting"
+          :disabled="!parsed || isImporting || isNameInvalid()"
           data-testid="import-playlist-submit"
           @click="doImport"
         >

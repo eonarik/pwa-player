@@ -2,7 +2,7 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { setActivePinia, createPinia } from 'pinia';
-import { parsePlaylistText, importPlaylist } from './ImportService';
+import { parsePlaylistText, importPlaylist, uniquePlaylistName } from './ImportService';
 import { useLibraryStore } from '@/stores/library';
 import { usePlaylistsStore } from '@/stores/playlists';
 import { asFolderId, asTrackSourceId, newTrackId } from '@/types/ids';
@@ -48,9 +48,11 @@ describe('ImportService', () => {
     it('парсит M3U', async () => {
       const m3u = '#EXTM3U\n#EXTINF:-1,Artist A - Track 1\n/track1.mp3';
       const res = await parsePlaylistText(m3u, 'My M3U');
-      expect(res?.name).toBe('My M3U');
-      expect(res?.tracks).toHaveLength(1);
-      expect(res?.tracks[0]?.artist).toBe('Artist A');
+      expect(res.ok).toBe(true);
+      if (!res.ok) return;
+      expect(res.playlist.name).toBe('My M3U');
+      expect(res.playlist.tracks).toHaveLength(1);
+      expect(res.playlist.tracks[0]?.artist).toBe('Artist A');
     });
 
     it('парсит JSON', async () => {
@@ -60,8 +62,10 @@ describe('ImportService', () => {
         tracks: [{ artist: 'Artist B', title: 'Track 2' }],
       });
       const res = await parsePlaylistText(json);
-      expect(res?.name).toBe('My JSON');
-      expect(res?.tracks[0]?.artist).toBe('Artist B');
+      expect(res.ok).toBe(true);
+      if (!res.ok) return;
+      expect(res.playlist.name).toBe('My JSON');
+      expect(res.playlist.tracks[0]?.artist).toBe('Artist B');
     });
 
     it('парсит Blueprint', async () => {
@@ -71,12 +75,15 @@ describe('ImportService', () => {
         tr: [{ a: 'Artist C', t: 'Track 3' }],
       });
       const res = await parsePlaylistText(encoded);
-      expect(res?.name).toBe('My Blueprint');
-      expect(res?.tracks[0]?.artist).toBe('Artist C');
+      expect(res.ok).toBe(true);
+      if (!res.ok) return;
+      expect(res.playlist.name).toBe('My Blueprint');
+      expect(res.playlist.tracks[0]?.artist).toBe('Artist C');
     });
 
-    it('возвращает null для неверного формата', async () => {
-      expect(await parsePlaylistText('invalid text')).toBeNull();
+    it('возвращает причину для неверного формата', async () => {
+      const res = await parsePlaylistText('invalid text');
+      expect(res).toMatchObject({ ok: false, reason: 'UNKNOWN_FORMAT' });
     });
   });
 
@@ -106,6 +113,50 @@ describe('ImportService', () => {
 
       const playlist = playlists.getPlaylist(res.playlistId);
       expect(playlist?.trackIds).toHaveLength(3);
+    });
+
+    it('при коллизии имени создаёт новый плейлист с суффиксом', async () => {
+      const library = useLibraryStore();
+      const playlists = usePlaylistsStore();
+
+      library.tracks[makeTrack('Radiohead', 'Creep').id] = makeTrack('Radiohead', 'Creep');
+      const first = playlists.createPlaylist('Чарт');
+
+      const res = await importPlaylist({
+        name: 'чарт',
+        tracks: [
+          { artist: 'Radiohead', title: 'Creep' },
+          { artist: 'Unknown', title: 'Something New' },
+        ],
+      });
+
+      expect(res.playlistName).toBe('чарт (2)');
+      expect(res.playlistId).not.toBe(first);
+
+      const original = playlists.getPlaylist(first);
+      expect(original?.trackIds).toHaveLength(0);
+      expect(playlists.getPlaylist(res.playlistId)?.trackIds).toHaveLength(2);
+    });
+
+    it('создаёт плейлист под именем, которое задал пользователь', async () => {
+      const playlists = usePlaylistsStore();
+      playlists.createPlaylist('Чарт');
+
+      const res = await importPlaylist({
+        name: 'Чарт 2024',
+        tracks: [{ artist: 'Unknown', title: 'Something New' }],
+      });
+
+      expect(res.playlistName).toBe('Чарт 2024');
+      expect(playlists.getPlaylist(res.playlistId)?.name).toBe('Чарт 2024');
+      expect(playlists.sortedPlaylists.filter((p) => p.name.trim().toLowerCase() === 'чарт')).toHaveLength(1);
+    });
+
+    it('уникальное имя пропускает свободное и добавляет суффикс при коллизии', () => {
+      expect(uniquePlaylistName('Новый', new Set(['новый']))).toBe('Новый (2)');
+      expect(uniquePlaylistName('Новый', new Set(['новый', 'новый (2)']))).toBe('Новый (3)');
+      expect(uniquePlaylistName('Новый', new Set())).toBe('Новый');
+      expect(uniquePlaylistName('  ', new Set())).toBe('Новый плейлист');
     });
   });
 });

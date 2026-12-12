@@ -16,10 +16,44 @@ interface RawJSONPlaylist {
   tracks?: RawJSONTrack[];
 }
 
-export function detectPlaylistFormat(content: string): 'm3u' | 'json' | null {
+export type PlaylistFormat = 'm3u' | 'json' | 'spotify' | 'youtube' | 'yandex' | 'sberzvuk';
+
+export interface RemotePlaylist {
+  name: string;
+  tracks: PlaylistExportTrack[];
+}
+
+/** Причина, по которой удалённый плейлист не был загружен. */
+export interface RemotePlaylistFailure {
+  message: string;
+  reason: string;
+}
+
+export type RemotePlaylistResult =
+  | { ok: true; playlist: RemotePlaylist }
+  | { ok: false; failure: RemotePlaylistFailure };
+
+export function detectPlaylistFormat(content: string): PlaylistFormat | null {
   const trimmed = content.trim();
+
+  // Проверяем на JSON
   if (trimmed.startsWith('{') || trimmed.startsWith('[')) return 'json';
+
+  // Проверяем на M3U
   if (trimmed.includes('#EXTM3U') || trimmed.startsWith('#')) return 'm3u';
+
+  // Проверяем на Spotify URL
+  if (trimmed.includes('open.spotify.com') && trimmed.includes('/playlist/')) return 'spotify';
+
+  // Проверяем на YouTube URL
+  if (trimmed.includes('youtube.com') && (trimmed.includes('/watch?v=') || trimmed.includes('/playlist?list='))) return 'youtube';
+
+  // Проверяем на Yandex Music URL
+  if (/music\.yandex\.[a-z]+\/(users\/[^/]+\/)?playlists?\/\S+/.test(trimmed)) return 'yandex';
+
+  // Проверяем на SberZvuk URL
+  if (/zvuk\.com\/playlist\/\d+/.test(trimmed) || /sber-zvuk\.ru\/playlist\/\d+/.test(trimmed)) return 'sberzvuk';
+
   return null;
 }
 
@@ -128,4 +162,97 @@ export function parseJSON(content: string): { name: string; tracks: PlaylistExpo
   } catch {
     return null;
   }
+}
+
+// Импорт плейлистов внешних сервисов идёт через серверный прокси /api/import/playlist
+const IMPORT_ENDPOINT = '/api/import/playlist';
+
+interface RawRemoteTrack {
+  artist?: string;
+  title?: string;
+  album?: string;
+  duration?: number;
+}
+
+interface RawRemotePlaylist {
+  name?: string;
+  tracks?: RawRemoteTrack[];
+}
+
+interface ValidRemotePlaylist {
+  name?: string;
+  tracks: RawRemoteTrack[];
+}
+
+function isRemotePlaylist(data: unknown): data is ValidRemotePlaylist {
+  if (typeof data !== 'object' || data === null) return false;
+  return Array.isArray((data as RawRemotePlaylist).tracks);
+}
+
+function readFailure(data: unknown): RemotePlaylistFailure {
+  const payload = data as { error?: unknown; reason?: unknown } | null;
+  const error = payload?.error;
+  if (typeof error !== 'string' || !error) {
+    return { message: 'Не удалось загрузить плейлист', reason: 'IMPORT_FAILED' };
+  }
+
+  const reason = typeof payload?.reason === 'string' && payload.reason ? payload.reason : 'IMPORT_FAILED';
+  return { message: error, reason };
+}
+
+async function fetchRemotePlaylist(url: string): Promise<RemotePlaylistResult> {
+  let res: Response;
+  try {
+    res = await fetch(`${IMPORT_ENDPOINT}?url=${encodeURIComponent(url)}`);
+  } catch (err) {
+    console.warn('[playlist-import] request failed', err);
+    return { ok: false, failure: { message: 'Сервер импорта недоступен', reason: 'NETWORK_ERROR' } };
+  }
+
+  if (!res.ok) {
+    const data: unknown = await res.json().catch(() => null);
+    const failure = readFailure(data);
+    console.warn(`[playlist-import] ${res.status} ${failure.reason} for ${url}`);
+    return { ok: false, failure };
+  }
+
+  const data: unknown = await res.json();
+  if (!isRemotePlaylist(data)) {
+    return { ok: false, failure: { message: 'Неожиданный ответ сервера', reason: 'BAD_RESPONSE' } };
+  }
+
+  const tracks: PlaylistExportTrack[] = [];
+  for (const t of data.tracks) {
+    if (typeof t.title !== 'string' || !t.title) continue;
+    tracks.push({
+      artist: t.artist || '',
+      title: t.title,
+      album: t.album,
+      duration: t.duration,
+    });
+  }
+
+  if (tracks.length === 0) {
+    return { ok: false, failure: { message: 'В плейлисте нет треков', reason: 'EMPTY_PLAYLIST' } };
+  }
+
+  return { ok: true, playlist: { name: data.name?.trim() || 'Импортированный плейлист', tracks } };
+}
+
+export async function parseSpotifyPlaylist(_url: string): Promise<RemotePlaylistResult> {
+  // Требуется API Spotify, публичного доступа нет
+  return { ok: false, failure: { message: 'Spotify ещё не поддерживается', reason: 'NOT_IMPLEMENTED' } };
+}
+
+export async function parseYouTubePlaylist(_url: string): Promise<RemotePlaylistResult> {
+  // Требуется API YouTube, публичного доступа нет
+  return { ok: false, failure: { message: 'YouTube ещё не поддерживается', reason: 'NOT_IMPLEMENTED' } };
+}
+
+export async function parseYandexPlaylist(url: string): Promise<RemotePlaylistResult> {
+  return fetchRemotePlaylist(url);
+}
+
+export async function parseSberZvukPlaylist(url: string): Promise<RemotePlaylistResult> {
+  return fetchRemotePlaylist(url);
 }

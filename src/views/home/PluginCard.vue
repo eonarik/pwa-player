@@ -5,6 +5,7 @@ import PluginCardIcon from '@/components/molecules/PluginCardIcon.vue';
 import { findHomeCard } from '@/plugins/extensions';
 import type { DisplayPlugin, SessionStatus } from '@/composables/usePluginsList';
 import { computed, defineAsyncComponent, type Component } from 'vue';
+import Button from '@/components/atoms/Button.vue';
 
 const props = defineProps<{
   plugin: DisplayPlugin;
@@ -51,13 +52,12 @@ const statusText = computed(() => {
   if (props.plugin.hasLocalFiles) return 'Отключено (есть локальные файлы)';
   return 'Отключено';
 });
+
+const pluginDisabled = computed(() => !props.plugin.available || props.sessionStatus === 'unavailable');
 </script>
 
 <template>
-  <div
-    :data-plugin-id="plugin.manifest.id"
-    class="rounded-card bg-card-bg p-4 transition hover:bg-hover-bg"
-  >
+  <div :data-plugin-id="plugin.manifest.id" class="rounded-card bg-card-bg p-4 transition hover:bg-hover-bg">
     <!-- Кастомная карточка плагина (расширение homeCard) -->
     <component
       v-if="customCard"
@@ -72,11 +72,7 @@ const statusText = computed(() => {
 
     <!-- Стандартная карточка ядра -->
     <div v-else class="flex items-center gap-4">
-      <PluginCardIcon
-        :icon="plugin.manifest.icon"
-        :name="plugin.manifest.name"
-        :is-opening="isOpening"
-      />
+      <PluginCardIcon :icon="plugin.manifest.icon" :name="plugin.manifest.name" :is-opening="isOpening" />
 
       <div class="min-w-0 flex-1">
         <p class="truncate text-sm font-medium text-fg">
@@ -89,81 +85,70 @@ const statusText = computed(() => {
 
       <div class="flex shrink-0 items-center gap-2">
         <template v-if="plugin.isStateless">
-          <button
-            type="button"
-            class="rounded-btn bg-accent px-4 py-2 text-sm font-medium text-bg transition hover:bg-accent-hover disabled:opacity-50 disabled:cursor-not-allowed"
-            :disabled="isChecking || isOpening"
+          <Button
+            variant="primary"
+            :disabled="isChecking || isOpening || pluginDisabled"
             data-testid="plugin-open"
             @click="emit('open')"
           >
             Открыть
-          </button>
-          <button
+          </Button>
+          <Button
             v-if="plugin.hasCustomData"
-            type="button"
-            class="rounded-btn bg-card-bg px-3 py-2 text-xs text-fg-muted transition hover:bg-red-500/10 hover:text-red-400 disabled:opacity-50 disabled:cursor-not-allowed"
-            :disabled="isChecking"
+            :disabled="isChecking || pluginDisabled"
             data-testid="plugin-clear"
             @click="emit('disconnect')"
           >
             Очистить
-          </button>
+          </Button>
         </template>
 
         <template v-else-if="!plugin.isDisconnected">
-          <button
-            type="button"
-            class="rounded-btn bg-accent px-4 py-2 text-sm font-medium text-bg transition hover:bg-accent-hover disabled:opacity-50 disabled:cursor-not-allowed"
-            :disabled="isChecking || isOpening"
+          <Button
+            variant="primary"
+            :disabled="isChecking || isOpening || pluginDisabled"
             data-testid="plugin-open"
             @click="emit('open')"
           >
             Открыть
-          </button>
-          <button
-            type="button"
-            class="rounded-btn bg-card-bg px-3 py-2 text-xs text-fg-muted transition hover:bg-red-500/10 hover:text-red-400 disabled:opacity-50 disabled:cursor-not-allowed"
-            :disabled="isBusy || isChecking"
+          </Button>
+          <Button
+            :disabled="isBusy || isChecking || pluginDisabled"
             data-testid="plugin-disconnect"
             @click="emit('disconnect')"
           >
             Отключить
-          </button>
+          </Button>
         </template>
 
         <template v-else-if="plugin.spaceAvailable && plugin.hasLocalFiles">
-          <button
-            type="button"
-            class="rounded-btn bg-card-bg px-3 py-2 text-xs text-fg-muted transition hover:bg-hover-bg hover:text-fg disabled:opacity-50 disabled:cursor-not-allowed"
-            :disabled="isChecking || isOpening"
+          <Button
+            :disabled="isChecking || isOpening || pluginDisabled"
             data-testid="plugin-open-local"
             @click="emit('open-local')"
           >
             Открыть локально
-          </button>
-          <button
-            type="button"
-            class="rounded-btn bg-accent px-4 py-2 text-sm font-medium text-bg transition hover:bg-accent-hover disabled:opacity-50 disabled:cursor-not-allowed"
-            :disabled="isBusy || isChecking"
+          </Button>
+          <Button
+            variant="primary"
+            :disabled="isBusy || isChecking || pluginDisabled"
             data-testid="plugin-connect"
             @click="emit('connect')"
           >
             {{ isBusy ? 'Подключение…' : 'Подключить' }}
-          </button>
+          </Button>
         </template>
 
-        <button
+        <Button
           v-else
-          type="button"
-          class="rounded-btn bg-card-bg px-4 py-2 text-sm text-fg transition hover:bg-hover-bg disabled:cursor-not-allowed disabled:opacity-50"
-          :disabled="!plugin.available || isBusy || isChecking"
+          variant="primary"
+          :disabled="!plugin.available || isBusy || isChecking || pluginDisabled"
           data-testid="plugin-connect"
           @click="emit('connect')"
         >
           {{ isBusy ? 'Подключение…' : 'Подключить' }}
-        </button>
+        </Button>
       </div>
     </div>
   </div>
 </template>
-

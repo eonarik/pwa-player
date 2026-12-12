@@ -15,6 +15,10 @@ server/src/
 │   ├── routes.js          # GET /track-metadata
 │   ├── similarity.js      # Токенно-триграммная метрика + NFC normalize
 │   └── parseTitle.js      # Парсинг "Artist - Title" из имени файла
+├── playlist-import/       # Импорт публичных плейлистов (Яндекс, Звук)
+│   ├── routes.js          # GET /playlist?url=
+│   ├── service.js         # Диспетчер по хосту ссылки
+│   └── providers/         # yandex.js, zvuk.js
 ├── plugins/
 │   ├── yandex/            # Яндекс.Диск
 │   ├── yandex-self/       # Логии (text files, upload)
@@ -116,6 +120,32 @@ server/src/
 | ------ | ----------- | ------------------------------ |
 | POST   | `/feedback` | Обратная связь от пользователя |
 
+### Playlist Import (prefix: `/api/import`)
+
+| Method | Path            | Описание                                              |
+| ------ | --------------- | ----------------------------------------------------- |
+| GET    | `/playlist?url=` | Публичный плейлист по ссылке (Яндекс Музыка, СберЗвук) |
+
+Ответ: `{ name, tracks: [{ artist, title, album, duration }] }`.
+Провайдеры выбираются по хосту ссылки: `music.yandex.ru/playlists/<id>` идёт в
+`api.music.yandex.net` (без токена), `zvuk.com/playlist/<id>` — в GraphQL СберЗвука
+(`getPlaylists` + `getPlaylistTracks`, страницы по 100, максимум 1000 треков, нужен
+`ZVUK_TOKEN` или заголовок `x-zvuk-token`). Spotify и YouTube не поддерживаются.
+
+Ошибка: `{ error, reason }`, где `reason` — машинная причина для показа в UI:
+
+| reason                     | HTTP | Смысл                                        |
+| -------------------------- | ---- | -------------------------------------------- |
+| `VALIDATION_ERROR`         | 400  | Пустой или неподдерживаемый url              |
+| `AUTH_ERROR`               | 401  | Не задан `ZVUK_TOKEN`                        |
+| `YANDEX_PRIVATE_OR_MISSING`| 404  | Плейлист приватный или удалён                |
+| `ZVUK_PLAYLIST_NOT_FOUND`  | 404  | Плейлист приватный или удалён                |
+| `YANDEX_NETWORK_ERROR`     | 502  | Яндекс Музыка недоступна                     |
+| `YANDEX_UPSTREAM_ERROR`    | 502  | Яндекс Музыка ответила ошибкой               |
+
+Яндекс отдаёт `playlist-not-found` и для приватного, и для несуществующего плейлиста,
+различить их без авторизации невозможно, поэтому причины объединены.
+
 ## Middleware
 
 1. `cors` — разрешённые origin из `FRONTEND_ORIGIN`
@@ -130,7 +160,8 @@ server/src/
 10. `hlsProxyRoutes` — HLS прокси
 11. `zvukRoutes` — СберЗвук
 12. `telemetryRoutes` — телеметрия
-13. Error handler — глобальная обработка ошибок
+13. `playlistImportRoutes` — импорт публичных плейлистов
+14. Error handler — глобальная обработка ошибок
 
 ## Авторизация
 

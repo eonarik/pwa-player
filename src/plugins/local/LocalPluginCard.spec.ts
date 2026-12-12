@@ -3,9 +3,17 @@
 // oxlint-disable vitest/require-mock-type-parameters
 
 import { describe, it, expect, vi } from 'vitest';
+import { ref } from 'vue';
 import { mount } from '@vue/test-utils';
 import LocalPluginCard from './LocalPluginCard.vue';
 import type { DisplayPlugin } from '@/composables/usePluginsList';
+
+const isMobile = ref(false);
+
+vi.mock('@vueuse/core', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@vueuse/core')>();
+  return { ...actual, useMediaQuery: () => isMobile.value };
+});
 
 function makePlugin(overrides: Partial<DisplayPlugin> = {}): DisplayPlugin {
   return {
@@ -36,12 +44,11 @@ function mountCard(plugin: DisplayPlugin, extra: Record<string, unknown> = {}) {
 }
 
 describe('LocalPluginCard', () => {
-  it('подключен: показывает кнопки connect/open и ссылку open-settings', () => {
+  it('подключен: показывает кнопки connect и open', () => {
     const wrapper = mountCard(makePlugin());
 
     expect(wrapper.find('[data-testid="plugin-open"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="plugin-connect"]').exists()).toBe(true);
-    expect(wrapper.find('[data-testid="plugin-open-settings"]').exists()).toBe(true);
   });
 
   it('подключен: connect эмитит open-settings (не connect)', async () => {
@@ -61,12 +68,18 @@ describe('LocalPluginCard', () => {
     expect(wrapper.emitted('open')).toHaveLength(1);
   });
 
-  it('подключен: open-settings эмитит open-settings', async () => {
-    const wrapper = mountCard(makePlugin());
+  it('подключен: на мобиле иконка настроек эмитит open-settings', async () => {
+    isMobile.value = true;
+    try {
+      const wrapper = mountCard(makePlugin());
 
-    await wrapper.find('[data-testid="plugin-open-settings"]').trigger('click');
+      expect(wrapper.find('[data-testid="plugin-connect"]').exists()).toBe(false);
+      await wrapper.find('[data-testid="plugin-open-settings"]').trigger('click');
 
-    expect(wrapper.emitted('open-settings')).toHaveLength(1);
+      expect(wrapper.emitted('open-settings')).toHaveLength(1);
+    } finally {
+      isMobile.value = false;
+    }
   });
 
   it('отключен: одна кнопка connect, нет open и open-settings', async () => {
