@@ -1,6 +1,7 @@
 // src/services/metadata/TrackMetadataService.ts
 
-const PROXY_URL = '';
+import { apiUrl } from '@/services/api/baseUrl';
+
 const REQUEST_TIMEOUT_MS = 10_000;
 
 export interface RemoteMetadataCandidate {
@@ -84,7 +85,7 @@ class TrackMetadataService {
       });
       if (artist) params.set('artist', artist);
 
-      const res = await fetch(`${PROXY_URL}/api/track-metadata?${params.toString()}`, {
+      const res = await fetch(apiUrl(`/api/track-metadata?${params.toString()}`), {
         signal: signal
           ? AbortSignal.any([signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)])
           : AbortSignal.timeout(REQUEST_TIMEOUT_MS),

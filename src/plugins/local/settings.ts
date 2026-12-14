@@ -1,6 +1,7 @@
 // src/plugins/local/settings.ts
 
 import { fileSystemService } from './FileSystemService';
+import { localDirs } from '@/services/localFiles';
 import { createLibraryWriter } from '@/stores/library';
 import { toastService } from '@/services/ui/ToastService';
 import type { PluginSettingsFolderEntry, PluginSettingsSchema } from '@/plugins/settingsTypes';
@@ -9,17 +10,17 @@ import { logger } from '@/utils/logger';
 const PLUGIN_ID = 'local';
 
 async function getFolderEntries(): Promise<PluginSettingsFolderEntry[]> {
-  const handles = await fileSystemService.getHandles();
+  const dirs = await fileSystemService.getDirs();
   const entries: PluginSettingsFolderEntry[] = [];
-  for (const h of handles) {
+  for (const dir of dirs) {
     let status: PluginSettingsFolderEntry['status'] = 'unknown';
     try {
-      const q = await h.queryPermission({ mode: 'read' });
-      status = q as PluginSettingsFolderEntry['status'];
+      const state = await localDirs().permissionState(dir);
+      status = state as PluginSettingsFolderEntry['status'];
     } catch {
       status = 'unknown';
     }
-    entries.push({ name: h.name, status });
+    entries.push({ name: dir.name, status });
   }
   return entries;
 }
@@ -43,7 +44,7 @@ export async function getLocalSettingsSchema(): Promise<PluginSettingsSchema> {
       type: 'action',
       id: 'disconnect',
       label: 'Отключить локальную папку',
-      description: 'Удалить треки источника и освобожденные handles FS Access',
+      description: 'Удалить треки источника и освободить доступ к папкам',
       variant: 'danger',
     });
   }
@@ -108,14 +109,14 @@ async function addFolder(): Promise<void> {
 
 async function rescanFolder(name: string): Promise<void> {
   try {
-    const handles = await fileSystemService.getHandles();
-    const handle = handles.find((h) => h.name === name);
-    if (!handle) {
+    const dirs = await fileSystemService.getDirs();
+    const dir = dirs.find((d) => d.name === name);
+    if (!dir) {
       toastService.error('Папка не найдена');
       return;
     }
 
-    const granted = await fileSystemService.verifyPermission(handle, 'read');
+    const granted = await fileSystemService.verifyPermission(dir);
     if (!granted) {
       toastService.error('Нет доступа к папке');
       return;
@@ -134,7 +135,7 @@ async function removeFolder(name: string): Promise<void> {
   if (!confirmed) return;
 
   try {
-    await fileSystemService.removeHandle(name);
+    await fileSystemService.forgetDir(name);
     await rebuildAndSave();
     toastService.success(`Папка «${name}» удалена`);
   } catch (err) {

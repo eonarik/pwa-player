@@ -2,6 +2,8 @@
 
 import { Router } from 'express';
 import { login } from '../auth.js';
+import { createSelfSession, dropSelfSession } from '../sessions.js';
+import { resolveSelfAuth, selfTokenFromRequest } from '../middleware/auth.js';
 
 export const authRoutes = Router();
 
@@ -9,8 +11,13 @@ authRoutes.post('/auth', async (req, res) => {
   const { ctx, password } = req.body;
   try {
     const result = await login(ctx, password);
-    req.session.selfAuth = result;
-    res.json({ ok: true, allowedFolders: result.allowedFolders });
+    if (req.session) req.session.selfAuth = result;
+
+    // Cookie-сессия до WebView в APK не доходит, поэтому результат
+    // дублируется непрозрачным токеном: клиент хранит его локально.
+    const token = createSelfSession(result);
+
+    res.json({ ok: true, allowedFolders: result.allowedFolders, token });
   } catch (err) {
     if (err.code === 'YANDEX_API_ERROR' || err.name === 'YandexApiError') {
       res.status(err.status || 500).json({ error: err.message });
@@ -25,16 +32,23 @@ authRoutes.post('/auth', async (req, res) => {
 });
 
 authRoutes.post('/logout', (req, res) => {
+  const token = selfTokenFromRequest(req);
+
   if (req.session) {
     req.session.selfAuth = null;
   }
+  if (token) {
+    dropSelfSession(token);
+  }
+
   res.json({ ok: true });
 });
 
 authRoutes.get('/auth/check', (req, res) => {
-  if (!req.session?.selfAuth) {
+  if (!resolveSelfAuth(req)) {
     res.status(401).json({ error: 'Unauthorized' });
     return;
   }
   res.json({ ok: true });
 });
+

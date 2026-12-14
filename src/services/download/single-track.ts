@@ -3,6 +3,7 @@
 import type { Track } from '@/types/track';
 import { loadPlugin } from '@/plugins/registry';
 import { createPluginContext } from '@/plugins/context';
+import { localFiles } from '@/services/localFiles';
 import { downloadSpaceService } from './DownloadSpaceService';
 import { DownloadError } from './types';
 import { metadataWorkerService } from '../metadata/MetadataWorkerService';
@@ -90,11 +91,11 @@ export async function downloadTrackInternal(
           },
         });
 
-        attachLocalSource(track, pluginId, cloudSource.folderId, result.handle);
+        attachLocalSource(track, pluginId, cloudSource.folderId, result.ref);
 
         if (track.sources[0]?.kind !== 'local') {
           try {
-            const file = await result.handle.getFile();
+            const file = await localFiles().read(result.ref);
             const parsed = await metadataWorkerService.parse(file);
             if (parsed && parsed.metadata.artist) {
               metadataService.applyFromFile(track.id, parsed.metadata, parsed.coverBlob);

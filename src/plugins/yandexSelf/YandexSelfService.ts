@@ -10,9 +10,15 @@ import { modalService } from '@/services/ui/ModalService';
 import { cleanDiskPath } from '@/shared/paths';
 import { UploadConflictError } from '@/shared/upload';
 import { apiClient, type AuthProvider } from '@/services/api/ApiClient';
+import { apiUrl } from '@/services/api/baseUrl';
 import { AuthError } from '@/services/api/errors';
 import { logger } from '@/utils/logger';
+import { clearSelfToken, loadSelfToken, saveSelfToken } from './selfTokenStore';
 
+/**
+ * Относительный префикс: в браузере он же уходит в `TrackSource.url`.
+ * В APK снаружи нужен абсолютный адрес, поэтому наружу пути отдаёт `apiUrl()`.
+ */
 const API_URL = '/api/yandex-self';
 const DISCONNECTED_KEY = 'yandex-self-disconnected';
 
@@ -50,7 +56,8 @@ export class YandexSelfService implements IYandexService, AuthProvider {
   }
 
   getAuthHeaders(): Record<string, string> {
-    return {};
+    const token = loadSelfToken();
+    return token ? { 'X-Self-Token': token } : {};
   }
 
   // --- IYandexService --------------------------------------------------
@@ -90,7 +97,7 @@ export class YandexSelfService implements IYandexService, AuthProvider {
     }
 
     try {
-      const res = await fetch(`${API_URL}/auth`, {
+      const res = await fetch(apiUrl(`${API_URL}/auth`), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ctx, password }),
@@ -105,6 +112,11 @@ export class YandexSelfService implements IYandexService, AuthProvider {
         }
 
         throw new Error(data.error || 'Ошибка сервера при подключении');
+      }
+
+      const data = (await res.json().catch(() => ({}))) as { token?: string };
+      if (typeof data.token === 'string') {
+        saveSelfToken(data.token);
       }
 
       this.setDisconnected(false);
@@ -133,13 +145,15 @@ export class YandexSelfService implements IYandexService, AuthProvider {
 
   async logout(): Promise<void> {
     try {
-      await fetch(`${API_URL}/logout`, {
+      await fetch(apiUrl(`${API_URL}/logout`), {
         method: 'POST',
         credentials: 'include',
+        headers: this.getAuthHeaders(),
       });
     } catch (err) {
       logger.warn('[yandex-self] logout failed', err);
     } finally {
+      clearSelfToken();
       this.setDisconnected(true);
     }
   }
@@ -163,7 +177,13 @@ export class YandexSelfService implements IYandexService, AuthProvider {
   buildDownloadUrl(path: string): string {
     const clean = cleanDiskPath(path);
     const params = new URLSearchParams({ path: clean });
-    return `${API_URL}/download?${params.toString()}`;
+
+    // Адрес становится `src` у `<audio>`, а теги заголовки не отправляют,
+    // поэтому в APK токен передаётся параметром.
+    const token = loadSelfToken();
+    if (token) params.set('token', token);
+
+    return apiUrl(`${API_URL}/download?${params.toString()}`);
   }
 
   async readTextFile(remotePath: string): Promise<YandexTextResponse | null> {

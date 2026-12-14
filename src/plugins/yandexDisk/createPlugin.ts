@@ -117,7 +117,7 @@ export function createYandexPlugin({ id, name, icon, service, fileExcludeKinds }
       return true;
     },
 
-    async connect(): Promise<void> {
+    async connect(context: PluginContext): Promise<void> {
       if (service.setDisconnected) service.setDisconnected(false);
       if (service.setCancelled) service.setCancelled(false);
 
@@ -126,6 +126,12 @@ export function createYandexPlugin({ id, name, icon, service, fileExcludeKinds }
       if (service.login) {
         const ok = await service.login();
         if (!ok) throw new Error('cancelled');
+
+        // Новый вход отменяет прежний снимок: после 401 в кэше и библиотеке
+        // остаётся корень со scanState = scanned, и load() вернул бы его без
+        // запроса к серверу. Чистим, чтобы следующий load пересканировал.
+        await context.writer.removeBySource(id);
+        await storage.clear();
         return;
       }
 
@@ -140,7 +146,7 @@ export function createYandexPlugin({ id, name, icon, service, fileExcludeKinds }
         return;
       }
 
-      authService.startOAuth();
+      authService.startOAuth(id);
       throw new Error('redirect');
     },
 

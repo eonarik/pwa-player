@@ -1,47 +1,30 @@
 // src/services/download/getFileFromPath.ts
 
+import { localDirs } from '@/services/localFiles';
+import type { LocalEntry } from '@/services/localFiles';
+import type { LocalDirRef, LocalFileRef } from '@/types/localRef';
+
 /**
- * Достаёт File из папки по относительному пути.
+ * Достаёт ссылку на файл из папки по относительному пути.
  * Возвращает null, если файла нет.
  */
-export async function getFileFromPath(
-  targetDir: FileSystemDirectoryHandle,
+export async function getFileRefFromPath(
+  targetDir: LocalDirRef,
   relativePath: string,
-): Promise<File | null> {
+): Promise<LocalFileRef | null> {
   const segments = relativePath.split('/').filter(Boolean);
   const fileName = segments.pop();
   if (!fileName) return null;
 
   try {
-    let dir: FileSystemDirectoryHandle = targetDir;
-    for (const seg of segments) {
-      dir = await dir.getDirectoryHandle(seg);
-    }
-    const fileHandle = await dir.getFileHandle(fileName);
-    return await fileHandle.getFile();
-  } catch {
-    return null;
-  }
-}
+    const dir = await localDirs().getDir(targetDir, segments.join('/'));
+    if (!dir) return null;
 
-/**
- * Достаёт FileSystemFileHandle из папки по относительному пути.
- * Возвращает null, если файла нет.
- */
-export async function getFileHandleFromPath(
-  targetDir: FileSystemDirectoryHandle,
-  relativePath: string,
-): Promise<FileSystemFileHandle | null> {
-  const segments = relativePath.split('/').filter(Boolean);
-  const fileName = segments.pop();
-  if (!fileName) return null;
-
-  try {
-    let dir: FileSystemDirectoryHandle = targetDir;
-    for (const seg of segments) {
-      dir = await dir.getDirectoryHandle(seg);
-    }
-    return await dir.getFileHandle(fileName);
+    const entries = await localDirs().list(dir);
+    const entry = entries.find(
+      (e): e is Extract<LocalEntry, { isDirectory: false }> => !e.isDirectory && e.name === fileName,
+    );
+    return entry?.ref ?? null;
   } catch {
     return null;
   }

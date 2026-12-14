@@ -30,7 +30,7 @@ function makeLocalSource(name: string, folderId: FolderId): TrackSource {
     pluginId: 'local',
     priority: 10,
     kind: 'local',
-    handle: { name } as FileSystemFileHandle,
+    ref: { name, token: {} },
     folderId,
   };
 }
@@ -40,7 +40,7 @@ function makeIncomingSource(name: string, folderId: FolderId): Omit<LocalTrackSo
     pluginId: 'local',
     priority: 10,
     kind: 'local',
-    handle: { name } as FileSystemFileHandle,
+    ref: { name, token: {} },
     folderId,
   };
 }

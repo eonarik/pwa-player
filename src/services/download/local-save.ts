@@ -1,6 +1,7 @@
 // src/services/download/local-save.ts
 
 import type { CloudTrackSource, Track } from '@/types/track';
+import type { LocalFileRef } from '@/types/localRef';
 import { downloadSpaceService } from './DownloadSpaceService';
 import { pickTransferSource, readSourceBlob, baseFileName } from './transfer';
 import { downloadBlobToFile } from './downloadBlobToFile';
@@ -14,7 +15,7 @@ export interface LocalSaveOptions {
 }
 
 export interface LocalSaveResult {
-  handle: FileSystemFileHandle;
+  ref: LocalFileRef;
   fileName: string;
 }
 
@@ -32,7 +33,7 @@ export async function downloadToLocal(track: Track, options: LocalSaveOptions = 
   if (hasLocal) {
     const localSource = track.sources.find((s) => s.kind === 'local');
     if (localSource?.kind === 'local') {
-      return { handle: localSource.handle, fileName: '' };
+      return { ref: localSource.ref, fileName: '' };
     }
   }
 
@@ -56,11 +57,11 @@ export async function downloadToLocal(track: Track, options: LocalSaveOptions = 
 
   // folderId берём из облачного источника того же плагина, если он есть.
   // Для streaming-only треков папки-источника нет - local-source прикрепляется
-  // без folderId: файл играбелен по handle, reconcile его не чистит.
+  // без folderId: файл играбелен по ссылке, reconcile его не чистит.
   const cloudSource = track.sources.find(
     (s): s is CloudTrackSource => s.kind === 'cloud' && pluginIdFromSource(s.pluginId) === pluginId,
   );
-  attachLocalSource(track, pluginId, cloudSource?.folderId, result.handle);
+  attachLocalSource(track, pluginId, cloudSource?.folderId, result.ref);
 
-  return { handle: result.handle, fileName };
+  return { ref: result.ref, fileName };
 }

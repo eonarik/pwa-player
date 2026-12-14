@@ -9,6 +9,7 @@ import FormField from '../molecules/FormField.vue';
 import Input from '../atoms/Input.vue';
 import Textarea from '../atoms/Textarea.vue';
 import { logger } from '@/utils/logger';
+import { apiUrl } from '@/services/api/baseUrl';
 
 const emit = defineEmits<{
   (e: 'close'): void;
@@ -26,7 +27,7 @@ async function submit() {
 
   isSending.value = true;
   try {
-    const res = await fetch('/api/feedback', {
+    const res = await fetch(apiUrl('/api/feedback'), {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },

@@ -60,7 +60,7 @@ interface TrackSourceBase {
 
 interface LocalTrackSource extends TrackSourceBase {
   kind: 'local';
-  handle: FileSystemFileHandle; // File System Access API
+  ref: LocalFileRef; // непрозрачная ссылка: токен интерпретирует только адаптер
   folderId: FolderId;
   relativePath?: string;
 }
@@ -85,6 +85,46 @@ interface StreamingTrackSource extends TrackSourceBase {
 - `999` — «виртуальный» импортированный источник (без реального файла), до auto-restore.
 
 Приоритет задаёт плагин. `LibraryWriter` только сортирует.
+
+## LocalFileRef / LocalDirRef (непрозрачные ссылки на локальные файлы)
+
+```ts
+interface LocalFileRef {
+  name: string;
+  token: unknown; // интерпретирует только выдавший адаптер
+}
+
+interface LocalDirRef {
+  name: string;
+  token: unknown;
+  writable: boolean;
+}
+```
+
+Ядро и плагины не работают с FSA-хендлами напрямую: `token` непрозрачен,
+`name` нужен для отображения. Токен переживает `structuredClone` (FSA-хендл или
+SAF `content://` uri), поэтому ссылки можно хранить в IndexedDB.
+
+Доступ к файловой системе идёт через реестр адаптеров
+`src/services/localFiles` (`localDirs()` / `localFiles()`, инициализация в
+`main.ts`):
+
+| Метод `LocalDirApi`               | Назначение                                        |
+| --------------------------------- | ------------------------------------------------- |
+| `supported`                       | адаптер доступен на платформе                     |
+| `pick(mode)`                      | системный диалог выбора папки                     |
+| `savedDirs()`                     | сохранённые пользователем папки                   |
+| `saveDir(dir)`                    | сохранить папку, `false` — дубликат по имени      |
+| `forgetDir(name)` / `clearSavedDirs()` | удалить одну / все сохранённые папки          |
+| `permissionState(dir)` / `requestPermission(dir)` | разрешения на доступ               |
+| `getDir(dir, relativePath)`       | подпапка по относительному пути, без создания     |
+| `ensureDir(dir, relativePath)`    | подпапка с созданием                              |
+| `list(dir)`                       | `LocalEntry[]`: `{name, isDirectory:false, ref}` или `{name, isDirectory:true, dir}` |
+| `removeFile(dir, relativePath)`   | удалить файл                                      |
+| `createWriter(dir, relativePath)` | потоковая запись файла                            |
+
+`LocalFileApi`: `canHandle(ref)`, `read(ref): Promise<File>`. Хранение выбранных
+папок принадлежит адаптеру (`player:directoryHandles`), плагин ссылок не держит.
 
 ## FolderRef
 

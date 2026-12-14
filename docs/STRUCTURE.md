@@ -1,9 +1,37 @@
 .
+├── android
+│   ├── app
+│   │   ├── src
+│   │   │   ├── androidTest
+│   │   │   ├── debug
+│   │   │   ├── main
+│   │   │   └── test
+│   │   ├── build.gradle
+│   │   ├── capacitor.build.gradle
+│   │   └── proguard-rules.pro
+│   ├── capacitor-cordova-android-plugins
+│   │   ├── src
+│   │   │   └── main
+│   │   ├── build.gradle
+│   │   └── cordova.variables.gradle
+│   ├── gradle
+│   │   └── wrapper
+│   │       ├── gradle-wrapper.jar
+│   │       └── gradle-wrapper.properties
+│   ├── build.gradle
+│   ├── capacitor.settings.gradle
+│   ├── gradle.properties
+│   ├── gradlew
+│   ├── gradlew.bat
+│   ├── local.properties
+│   ├── settings.gradle
+│   └── variables.gradle
 ├── docs
 │   ├── architecture.md
 │   ├── conventions.md
 │   ├── conventions-recipes.md
 │   ├── data-model.md
+│   ├── native.md
 │   ├── plugins.md
 │   ├── README.md
 │   ├── server.md
@@ -75,14 +103,24 @@
 │       ├── 25-disk-crud.spec.ts
 │       └── 26-download-destination-reactive.spec.ts
 ├── scripts
-│   └── generate-docs-manifest.ts
+│   ├── add-path-comments.sh
+│   ├── androidEnv.ts
+│   ├── generate-docs-manifest.ts
+│   └── publishApk.mjs
 ├── server
+│   ├── certs
+│   │   ├── cert.pem
+│   │   ├── key.pem
+│   │   └── localhost.pem
 │   ├── src
 │   │   ├── core
 │   │   │   ├── middleware
 │   │   │   ├── providers
 │   │   │   ├── index.js
+│   │   │   ├── oauthHandoff.js
+│   │   │   ├── oauthHandoff.spec.js
 │   │   │   ├── passport.js
+│   │   │   ├── routes.auth.spec.js
 │   │   │   ├── routes.js
 │   │   │   └── session.js
 │   │   ├── metadata
@@ -91,6 +129,12 @@
 │   │   │   ├── similarity.js
 │   │   │   ├── similarity.spec.js
 │   │   │   └── tokenSimilarity.js
+│   │   ├── playlist-import
+│   │   │   ├── providers
+│   │   │   ├── index.js
+│   │   │   ├── routes.js
+│   │   │   ├── service.js
+│   │   │   └── service.spec.js
 │   │   ├── plugins
 │   │   │   ├── feedback
 │   │   │   ├── hls-proxy
@@ -342,6 +386,8 @@
 │   │       └── VirtualGrid.vue
 │   ├── composables
 │   │   ├── useAlbumCover.ts
+│   │   ├── useApkDownload.spec.ts
+│   │   ├── useApkDownload.ts
 │   │   ├── useAppBootstrap.ts
 │   │   ├── useAutoActions.spec.ts
 │   │   ├── useAutoActions.ts
@@ -365,6 +411,7 @@
 │   │   ├── useMenu.ts
 │   │   ├── useMetadataSearch.spec.ts
 │   │   ├── useMetadataSearch.ts
+│   │   ├── usePluginActions.spec.ts
 │   │   ├── usePluginActions.ts
 │   │   ├── usePluginsList.ts
 │   │   ├── usePwaUpdate.ts
@@ -458,6 +505,7 @@
 │   │   ├── yandexDisk
 │   │   │   ├── backgroundScan.ts
 │   │   │   ├── constants.ts
+│   │   │   ├── createPlugin.spec.ts
 │   │   │   ├── createPlugin.ts
 │   │   │   ├── download.ts
 │   │   │   ├── extension.spec.ts
@@ -476,6 +524,7 @@
 │   │   │   ├── storage.ts
 │   │   │   ├── textFiles.ts
 │   │   │   ├── types.ts
+│   │   │   ├── YandexDiskService.auth.spec.ts
 │   │   │   └── YandexDiskService.ts
 │   │   ├── yandexSelf
 │   │   │   ├── logii
@@ -483,6 +532,8 @@
 │   │   │   ├── extension.ts
 │   │   │   ├── index.ts
 │   │   │   ├── manifest.ts
+│   │   │   ├── selfTokenStore.ts
+│   │   │   ├── YandexSelfService.spec.ts
 │   │   │   └── YandexSelfService.ts
 │   │   ├── zvuk
 │   │   │   ├── extension.ts
@@ -508,14 +559,24 @@
 │   ├── services
 │   │   ├── api
 │   │   │   ├── ApiClient.ts
+│   │   │   ├── baseUrl.spec.ts
+│   │   │   ├── baseUrl.ts
 │   │   │   └── errors.ts
 │   │   ├── audio
 │   │   │   ├── AudioService
 │   │   │   ├── resolveTrackSource.ts
-│   │   │   ├── toPlayableUrl.ts
 │   │   │   └── types.ts
 │   │   ├── auth
-│   │   │   └── AuthService.ts
+│   │   │   ├── applyOAuthResult.spec.ts
+│   │   │   ├── applyOAuthResult.ts
+│   │   │   ├── AuthService.spec.ts
+│   │   │   ├── AuthService.ts
+│   │   │   ├── deepLinkAuth.spec.ts
+│   │   │   ├── deepLinkAuth.ts
+│   │   │   ├── oauthTokenStore.spec.ts
+│   │   │   └── oauthTokenStore.ts
+│   │   ├── background
+│   │   │   └── BackgroundProcessService.ts
 │   │   ├── backup
 │   │   │   ├── BackupService.migration.spec.ts
 │   │   │   ├── BackupService.spec.ts
@@ -536,6 +597,7 @@
 │   │   │   ├── batch.ts
 │   │   │   ├── downloadBlobToFile.ts
 │   │   │   ├── DownloadOrchestrator.ts
+│   │   │   ├── DownloadSpaceService.spec.ts
 │   │   │   ├── DownloadSpaceService.ts
 │   │   │   ├── downloadUrlToFile.ts
 │   │   │   ├── getFileFromPath.ts
@@ -551,6 +613,7 @@
 │   │   │   ├── single-track.retry.spec.ts
 │   │   │   ├── single-track.spec.ts
 │   │   │   ├── single-track.ts
+│   │   │   ├── SyncService.spec.ts
 │   │   │   ├── SyncService.ts
 │   │   │   ├── target.spec.ts
 │   │   │   ├── target.ts
@@ -573,6 +636,14 @@
 │   │   │   ├── ReconciliationService.ts
 │   │   │   ├── selectors.spec.ts
 │   │   │   └── selectors.ts
+│   │   ├── localFiles
+│   │   │   ├── fsa.ts
+│   │   │   ├── index.ts
+│   │   │   ├── registry.spec.ts
+│   │   │   ├── safPlugin.ts
+│   │   │   ├── saf.spec.ts
+│   │   │   ├── saf.ts
+│   │   │   └── types.ts
 │   │   ├── markdown
 │   │   │   ├── index.ts
 │   │   │   ├── simpleRenderer.ts
@@ -600,6 +671,10 @@
 │   │   │   ├── SchemaService.ts
 │   │   │   ├── schema.ts
 │   │   │   └── types.ts
+│   │   ├── platform
+│   │   │   ├── index.ts
+│   │   │   ├── platform.spec.ts
+│   │   │   └── platform.ts
 │   │   ├── playlists
 │   │   │   ├── ImportService.spec.ts
 │   │   │   ├── ImportService.ts
@@ -681,6 +756,7 @@
 │   │   ├── ids.spec.ts
 │   │   ├── ids.ts
 │   │   ├── index.ts
+│   │   ├── localRef.ts
 │   │   ├── metadata.ts
 │   │   ├── persistence.ts
 │   │   ├── playability.ts
@@ -761,7 +837,7 @@
 │   ├── globals.d.ts
 │   ├── main.ts
 │   └── version.ts
-├── add-path-comments.sh
+├── capacitor.config.ts
 ├── CHANGELOG.md
 ├── docker-compose.yml
 ├── Dockerfile
@@ -780,4 +856,4 @@
 ├── vitest.config.ts
 └── vitest.setup.ts
 
-103 directories, 678 files
+121 directories, 736 files

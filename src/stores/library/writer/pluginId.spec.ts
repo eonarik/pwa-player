@@ -38,7 +38,7 @@ function makeLocalSource(pluginId = 'local') {
     pluginId,
     priority: 10,
     kind: 'local' as const,
-    handle: {} as FileSystemFileHandle,
+    ref: { name: '', token: {} },
     folderId: newFolderId(),
   };
 }

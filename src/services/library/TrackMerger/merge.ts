@@ -44,7 +44,7 @@ export interface MergeManyResult {
  */
 export function sourceKey(source: TrackSource): string {
   if (source.kind === 'local') {
-    return `local|${source.pluginId}|${source.handle.name}|${source.folderId}`;
+    return `local|${source.pluginId}|${source.ref.name}|${source.folderId}`;
   }
   if (source.kind === 'cloud') {
     return `cloud|${source.pluginId}|${source.remotePath}`;
@@ -61,7 +61,7 @@ export function sourceKey(source: TrackSource): string {
  * Возвращает null, если найдено 0 или >1 (неоднозначность).
  *
  * Используется как fallback при `restoreFromLocalFiles`: local-трек
- * с handle.name='track.mp3' должен склеиться с cloud-треком,
+ * с ref.name='track.mp3' должен склеиться с cloud-треком,
  * у которого remotePath оканчивается на '/track.mp3', но только
  * если такой cloud-трек ровно один.
  */
@@ -119,7 +119,7 @@ export function merge(incoming: PluginTrackPayload, ctx: MergeContext): MergeRes
 
     // 2. local → cloud fallback по имени файла (только при однозначности)
     if (source.kind === 'local') {
-      const fileName = source.handle.name;
+      const fileName = source.ref.name;
       const existingByFileName = findUniqueCloudByFileName(ctx.sourceIndex, fileName);
 
       if (existingByFileName) {

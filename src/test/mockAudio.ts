@@ -1,7 +1,7 @@
 // src/test/mockAudio.ts
 
 /**
- * Мок HTMLAudioElement для тестов AudioService.
+ * Мок HTMLAudioElement для тестов HtmlAudioEngine.
  * Управляется извне: можно эмулировать любые события через emit*.
  */
 export class MockAudio {
@@ -12,6 +12,7 @@ export class MockAudio {
   volume = 1;
   muted = false;
   paused = true;
+  ended = false;
 
   private listeners = new Map<string, Set<EventListener>>();
 

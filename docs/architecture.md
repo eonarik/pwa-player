@@ -38,11 +38,32 @@
 ```ts
 interface PluginContextDeps {
   createWriter(): LibraryWriter;
-  getDownloadDir: (pluginId: string) => Promise<FileSystemDirectoryHandle | null>;
+  getDownloadDir: (pluginId: string) => Promise<LocalDirRef | null>;
 }
 ```
 
 `setPluginContextDeps(deps)` вызывается в `main.ts` (composition root) до bootstrap. `getPluginContextDeps()` бросает, если deps не инициализирован.
+
+### Локальное хранилище
+
+Ядро и плагины не знают о File System Access API. Доступ к файлам идёт через
+реестр адаптеров `src/services/localFiles`: `localDirs()` (`LocalDirApi`) и
+`localFiles()` (`LocalFileApi`). Адаптер выбирается в `initLocalFiles()`
+(composition root): сейчас FSA, в APK будет SAF. Ссылки на файлы непрозрачны
+(`LocalFileRef`/`LocalDirRef`, `token: unknown`), переживают `structuredClone`
+и годятся для IndexedDB. Хранение выбранных папок принадлежит адаптеру.
+
+### Воспроизведение
+
+`audioService` типизирован контрактом `PlaybackEngine`
+(`src/services/audio/AudioService/PlaybackEngine.ts`): `load/unload/play/pause/
+toggle/seek/seekBy/setVolume/setMuted/destroy` плюс события `timeupdate`,
+`durationchange`, `ended`, `error`, `volumechange` и свойства состояния.
+Реализация `HtmlAudioEngine` (HTMLAudioElement + HlsController + telemetry).
+Нативный движок Media3 в APK должен реализовать тот же интерфейс — код,
+вызывающий `audioService`, от реализации не зависит.
+
+Нативная сборка описана в `docs/native.md`.
 
 ## Жизненный цикл данных
 
@@ -72,8 +93,8 @@ PlayerStore.playAt(index)
        -> cloud: apiClient.ensureAuth(pluginId) + plugin.buildStreamUrl(source)
        -> streaming: source.url
     -> toPlayableUrl(url)  // HLS-прокси для .m3u8
-    -> AudioService.load(resolved)
-    -> AudioService.play()
+    -> audioService.load(resolved)  // PlaybackEngine
+    -> audioService.play()
 ```
 
 Если `track.sources.length === 0` — `playAt` пробует `metadataService.fetchAndApply(track.id, undefined, true)` (force). Плагин через `applyCandidate` может добавить streaming-source.
@@ -114,10 +135,12 @@ Built-in провайдеры (`itunes`, `deezer`) — часть ядра (`BUI
 | LibrarySaveService   | `src/services/library/LibrarySaveService.ts`                                                  | Дебаунс `plugin.saveCache(context)`          |
 | TrackMerger          | `src/services/library/TrackMerger/`                                                           | Дедупликация треков при merge                |
 | MetadataService      | `src/services/metadata/MetadataService/`                                                      | Фасад над 5 модулями                         |
-| AudioService         | `src/services/audio/AudioService/`                                                            | Singleton обёртка над HTMLAudioElement + HLS |
+| PlaybackEngine       | `src/services/audio/AudioService/PlaybackEngine.ts`                                          | Контракт движка воспроизведения (ядро не знает реализацию) |
+| HtmlAudioEngine      | `src/services/audio/AudioService/HtmlAudioEngine.ts`                                         | Реализация контракта: HTMLAudioElement + HLS          |
 | PersistenceService   | `src/services/persistence/`                                                                   | Дебаунс-запись в IndexedDB                   |
 | BackupService        | `src/services/backup/`                                                                        | Экспорт/импорт данных в JSON                 |
 | DownloadOrchestrator | `src/services/download/`                                                                      | Скачивание треков на диск                    |
+| LocalFiles           | `src/services/localFiles/`                                                                     | Реестр адаптеров локального хранилища (FSA/SAF) |
 | ApiClient            | `src/services/api/ApiClient.ts`                                                               | HTTP-клиент с AuthProvider и retry           |
 | EventBus             | `src/services/events/bus.ts`                                                                  | Типизированный pub/sub                       |
 
@@ -192,4 +215,4 @@ interface CoreEventMap {
 
 - **Кросс-стор через прямые импорты** (нарушение `conventions.md`): `writer/index.ts` → `useUiSettingsStore`; `metadata/apply/merge.ts` → `usePlaylistsStore`/`useHistoryStore`/`useDislikesStore`; `player/actions/helpers.ts` → `useDislikesStore`. Это осознанные исключения, задокументированы.
 - **`metadataPersistenceService.load()` не вызывается** при старте — CUEI-0026 (см. ROADMAP).
-- **`AudioService.unload` vs `releaseCurrent`** — почти идентичны (разница в `hls.destroy/reset` и telemetry-событии). CUEI-0030.
+- **`HtmlAudioEngine.unload` vs `releaseCurrent`** — почти идентичны (разница в `hls.destroy/reset` и telemetry-событии). CUEI-0030.

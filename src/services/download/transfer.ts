@@ -5,6 +5,7 @@ import { newTrackSourceId } from '@/types/ids';
 import { getPlugins, isLinearContent, isLiveStream, loadPlugin, pluginCanDownload, pluginIdFromSource } from '@/plugins/registry';
 import { createPluginContext } from '@/plugins/context';
 import { createLibraryWriter } from '@/stores/library';
+import { localFiles } from '@/services/localFiles';
 import { UploadConflictError } from '@/shared/upload';
 import { DownloadError } from './types';
 import { uploadConflictService } from './uploadConflict';
@@ -69,7 +70,7 @@ export function pickDownloadSource(track: Track): { pluginId: string; source: Cl
 /** Читает байты источника: локальный файл, cloud-ссылку или стрим-URL. */
 export async function readSourceBlob(track: Track, source: TrackSource): Promise<Blob> {
   if (source.kind === 'local') {
-    return source.handle.getFile();
+    return localFiles().read(source.ref);
   }
 
   const plugin = await loadPlugin(pluginIdFromSource(source.pluginId));

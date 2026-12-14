@@ -2,6 +2,7 @@
 
 import { ref, type Ref } from 'vue';
 import { registerSW } from 'virtual:pwa-register';
+import { isNativePlatform } from '@/services/platform';
 import { logger } from '@/utils/logger';
 
 const LAST_CHECK_KEY = 'pwa:lastUpdateCheck';
@@ -34,6 +35,8 @@ class PwaServiceImpl implements PwaService {
 
   init(): void {
     if (this.initialized) return;
+    // В APK кэш отдаёт сам WebView, а service worker только мешает обновлению.
+    if (isNativePlatform()) return;
     if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
     this.initialized = true;
 

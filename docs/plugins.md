@@ -42,9 +42,9 @@ interface LibrarySource {
     ctx: PluginContext,
     track: Track,
     source: TrackSource,
-    targetDir: FileSystemDirectoryHandle,
+    targetDir: LocalDirRef,
   ): Promise<void>;
-  scanDownloadDir?(ctx: PluginContext, targetDir: FileSystemDirectoryHandle): Promise<ScanResult>;
+  scanDownloadDir?(ctx: PluginContext, targetDir: LocalDirRef): Promise<ScanResult>;
 
   // Опциональные: кэш и сессия
   saveCache?(ctx: PluginContext): Promise<void>;
@@ -192,7 +192,7 @@ interface PluginContext {
   showModal<T>(options: ModalOptions): Promise<T>;
   showToast(message: string, type?: 'info' | 'success' | 'error'): void;
   readonly storage: PluginStorage; // idb-keyval с префиксом plugin:<pluginId>:
-  getDownloadDir(): Promise<FileSystemDirectoryHandle | null>;
+  getDownloadDir(): Promise<LocalDirRef | null>;
 }
 ```
 

@@ -1,6 +1,8 @@
 // src/plugins/local/FileSystemService.ts
 
-import { get, set, del } from 'idb-keyval';
+import { localDirs } from '@/services/localFiles';
+import type { LocalDirRef } from '@/types/localRef';
+import type { LocalEntry } from '@/services/localFiles';
 import type { PluginSnapshot, PluginTrackPayload, PluginFolderPayload, TextFileRef } from '../types';
 import { newFolderId } from '@/types/ids';
 import type { FolderId } from '@/types/ids';
@@ -9,8 +11,6 @@ import { compareStrings } from '@/utils/sort';
 import { findCoverInDirectory } from '@/services/covers/findCoverInDirectory';
 import { isAudioFile } from '@/shared/audioExtensions';
 import { logger } from '@/utils/logger';
-
-const HANDLES_KEY = 'player:directoryHandles';
 
 export type PermissionMode = 'read' | 'readwrite';
 
@@ -23,6 +23,12 @@ export interface PickAndAddFolderOutcome {
   name: string | null;
 }
 
+/**
+ * Папки локального плагина.
+ *
+ * Тонкая обёртка над реестром адаптеров: плагин не знает, FSA это или SAF,
+ * и не хранит ссылки сам - хранением владеет адаптер.
+ */
 export class FileSystemService {
   private static instance: FileSystemService | null = null;
 
@@ -34,86 +40,52 @@ export class FileSystemService {
   }
 
   get supported(): boolean {
-    return 'showDirectoryPicker' in window;
+    return localDirs().supported;
   }
 
-  async getHandles(): Promise<FileSystemDirectoryHandle[]> {
+  async getDirs(): Promise<LocalDirRef[]> {
     try {
-      const handles = await get<FileSystemDirectoryHandle[]>(HANDLES_KEY);
-      return handles ?? [];
+      return await localDirs().savedDirs();
     } catch (err) {
-      logger.error('[local-plugin] failed to get handles', err);
+      logger.error('[local-plugin] failed to get saved dirs', err);
       return [];
     }
   }
 
-  async saveHandles(handles: FileSystemDirectoryHandle[]): Promise<void> {
-    try {
-      await set(HANDLES_KEY, handles);
-    } catch (err) {
-      logger.error('[local-plugin] failed to save handles', err);
-    }
+  async pickDir(): Promise<LocalDirRef | null> {
+    return localDirs().pick('read');
   }
 
-  async pickDirectory(): Promise<FileSystemDirectoryHandle | null> {
-    if (!this.supported) {
-      throw new Error('File System Access API не поддерживается. Используйте Chrome/Edge на десктопе.');
-    }
-
-    try {
-      const handle = await window.showDirectoryPicker({ mode: 'read' });
-      return handle;
-    } catch (err) {
-      if (err instanceof DOMException && err.name === 'AbortError') {
-        return null;
-      }
-      throw err;
-    }
+  async addDir(dir: LocalDirRef): Promise<boolean> {
+    return localDirs().saveDir(dir);
   }
 
-  async addHandle(handle: FileSystemDirectoryHandle): Promise<boolean> {
-    const handles = await this.getHandles();
-    const existing = handles.findIndex((h) => h.name === handle.name);
-    if (existing !== -1) {
-      return false;
-    }
-    handles.push(handle);
-    await this.saveHandles(handles);
-    return true;
+  /**
+   * Единая точка добавления папки локального плагина: выбор через системный
+   * диалог и сохранение ссылки. Используется и при подключении с главной,
+   * и при добавлении папки из настроек, чтобы оба входа вели себя одинаково.
+   */
+  async pickAndAddFolder(): Promise<PickAndAddFolderOutcome> {
+    const dir = await this.pickDir();
+    if (!dir) return { status: 'cancelled', name: null };
+    const added = await this.addDir(dir);
+    return added ? { status: 'added', name: dir.name } : { status: 'duplicate', name: dir.name };
   }
 
-   /**
-    * Единая точка добавления папки локального плагина: выбор через системный
-    * диалог и сохранение хендла. Используется и при подключении с главной,
-    * и при добавлении папки из настроек, чтобы оба входа вели себя одинаково.
-    */
-   async pickAndAddFolder(): Promise<PickAndAddFolderOutcome> {
-     const handle = await this.pickDirectory();
-     if (!handle) return { status: 'cancelled', name: null };
-     const added = await this.addHandle(handle);
-     return added ? { status: 'added', name: handle.name } : { status: 'duplicate', name: handle.name };
-   }
-
-  async removeHandle(name: string): Promise<void> {
-    const handles = await this.getHandles();
-    const filtered = handles.filter((h) => h.name !== name);
-    await this.saveHandles(filtered);
+  async forgetDir(name: string): Promise<void> {
+    await localDirs().forgetDir(name);
   }
 
-  async clearHandles(): Promise<void> {
-    await del(HANDLES_KEY);
+  async clearSavedDirs(): Promise<void> {
+    await localDirs().clearSavedDirs();
   }
 
-  async verifyPermission(handle: FileSystemDirectoryHandle, mode: PermissionMode = 'read'): Promise<boolean> {
-    const options: FileSystemHandlePermissionDescriptor = { mode };
-
-    if ((await handle.queryPermission(options)) === 'granted') {
-      return true;
-    }
+  async verifyPermission(dir: LocalDirRef): Promise<boolean> {
+    const state = await localDirs().permissionState(dir);
+    if (state === 'granted') return true;
 
     try {
-      const result = await handle.requestPermission(options);
-      return result === 'granted';
+      return (await localDirs().requestPermission(dir)) === 'granted';
     } catch (err) {
       logger.warn('[local-plugin] permission request needs user gesture', err);
       return false;
@@ -121,15 +93,15 @@ export class FileSystemService {
   }
 
   /**
-   * Рекурсивно обходит корень handle. rootPath задаёт urlPath самого корня (имя
-   * папки хендла), чтобы пути разных хендлов не пересекались в folderMap.
-   * parentFolderId — родитель корня-хендла (виртуальный корень local). По умолчанию
-   * null, что даёт самостоятельный корень (обратно совместимо с одиночным хендлом).
-   * includeRoot: false — не создавать folder-запись для корня, а раскрыть его
-   * содержимое напрямую в parentFolderId (для безымянных хендлов, например OPFS root).
+   * Рекурсивно обходит корень папки. rootPath задаёт urlPath самого корня (имя
+   * папки), чтобы пути разных корней не пересекались в folderMap.
+   * parentFolderId - родитель корня (виртуальный корень local). По умолчанию
+   * null, что даёт самостоятельный корень.
+   * includeRoot: false - не создавать folder-запись для корня, а раскрыть его
+   * содержимое напрямую в parentFolderId (для безымянных корней).
    */
   async collectLibrary(
-    rootHandle: FileSystemDirectoryHandle,
+    root: LocalDirRef,
     rootFolderId: FolderId,
     folderMap: Record<string, string>,
     onProgress?: (folders: number, tracks: number) => void,
@@ -141,51 +113,41 @@ export class FileSystemService {
     const tracks: PluginTrackPayload[] = [];
     const newFolderMap: Record<string, string> = { ...folderMap };
 
-    const walk = async (
-      handle: FileSystemDirectoryHandle,
-      parentId: FolderId | null,
-      path: string,
-    ): Promise<FolderId> => {
+    const walk = async (dir: LocalDirRef, parentId: FolderId | null, path: string, entries: LocalEntry[]): Promise<FolderId> => {
       const existingId = newFolderMap[path];
       const folderId: FolderId =
         existingId ? (existingId as FolderId) : path === rootPath ? rootFolderId : newFolderId();
       newFolderMap[path] = folderId;
 
-      const fileEntries: FileSystemFileHandle[] = [];
-      const dirEntries: { handle: FileSystemDirectoryHandle; name: string }[] = [];
-
-      for await (const entry of handle.values()) {
-        if (entry.kind === 'file') {
-          if (isAudioFile(entry.name)) {
-            fileEntries.push(entry);
-          }
-        } else {
-          dirEntries.push({ handle: entry, name: entry.name });
-        }
-      }
+      const fileEntries = entries
+        .filter((entry): entry is Extract<LocalEntry, { isDirectory: false }> => !entry.isDirectory)
+        .filter((entry) => isAudioFile(entry.name));
+      const dirEntries = entries.filter(
+        (entry): entry is Extract<LocalEntry, { isDirectory: true }> => entry.isDirectory,
+      );
 
       fileEntries.sort((a, b) => compareStrings(a.name, b.name));
       dirEntries.sort((a, b) => compareStrings(a.name, b.name));
 
-      const coverFile = fileEntries.length > 0 ? await findCoverInDirectory(handle) : null;
+      const coverFile = fileEntries.length > 0 ? await findCoverInDirectory(dir, entries) : null;
 
       const isRoot = path === rootPath;
-      // Безымянный хендл (OPFS root) не создаёт свою папку: его содержимое
-      // принадлежит переданному родителю (виртуальному корню).
+      // Безымянный корень не создаёт свою папку: его содержимое принадлежит
+      // переданному родителю (виртуальному корню).
       if (!(isRoot && opts?.includeRoot === false)) {
         folders.push({
           id: folderId,
           parentId,
-          name: handle.name,
+          name: dir.name,
           urlPath: path,
           scanState: 'scanned',
         });
       }
 
-      for (const fileHandle of fileEntries) {
-        const file = await fileHandle.getFile();
-        const parentFolder = path.split('/').filter(Boolean).pop();
-        const guessed = guessMetadataFromFilename(file.name, parentFolder);
+      for (const fileEntry of fileEntries) {
+        // Метаданные угадываются по имени: содержимое файла для этого не нужно,
+        // а чтение каждого трека через мост стоит дороже самого обхода.
+        const guessed = guessMetadataFromFilename(fileEntry.ref.name, path.split('/').filter(Boolean).pop());
         const coverUrl = coverFile ? URL.createObjectURL(coverFile) : null;
 
         tracks.push({
@@ -200,23 +162,29 @@ export class FileSystemService {
             pluginId: 'local',
             priority: 10,
             kind: 'local',
-            handle: fileHandle,
+            ref: fileEntry.ref,
             folderId,
           },
         });
       }
 
-      for (const dir of dirEntries) {
-        const childPath = path ? `${path}/${dir.name}` : dir.name;
-        await walk(dir.handle, folderId, childPath);
-      }
+      // Дети обходятся параллельно: обход упирается в латентность адаптера,
+      // а не в процессор, поэтому последовательный await держал его простаивающим.
+      await Promise.all(
+        dirEntries.map((child) => {
+          const childPath = path ? `${path}/${child.name}` : child.name;
+          return localDirs()
+            .list(child.dir)
+            .then((childEntries) => walk(child.dir, folderId, childPath, childEntries));
+        }),
+      );
 
       onProgress?.(folders.length, tracks.length);
 
       return folderId;
     };
 
-    await walk(rootHandle, parentFolderId, rootPath);
+    await walk(root, parentFolderId, rootPath, await localDirs().list(root));
 
     return {
       snapshot: { folders, tracks },
@@ -224,24 +192,20 @@ export class FileSystemService {
     };
   }
 
-  async getTextFiles(folderHandle: FileSystemDirectoryHandle): Promise<TextFileRef[]> {
-    const result: TextFileRef[] = [];
+  async getTextFiles(dir: LocalDirRef): Promise<TextFileRef[]> {
+    const entries = await localDirs().list(dir);
 
-    for await (const entry of folderHandle.values()) {
-      if (entry.kind === 'file' && entry.name.toLowerCase().endsWith('.txt')) {
-        result.push({
-          name: entry.name,
-          remotePath: '',
-          path: entry.name,
-        });
-      }
-    }
-
-    return result;
+    return entries
+      .filter((entry) => !entry.isDirectory && entry.name.toLowerCase().endsWith('.txt'))
+      .map((entry) => ({
+        name: entry.name,
+        remotePath: '',
+        path: entry.name,
+      }));
   }
 
   async forgetDirectory(): Promise<void> {
-    await this.clearHandles();
+    await this.clearSavedDirs();
   }
 }
 

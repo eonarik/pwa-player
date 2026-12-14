@@ -1,13 +1,13 @@
 // src/services/telemetry/TelemetryService.ts
 
 import type { TelemetryRecord, TelemetryRecordType, SessionStartData } from './types';
+import { apiUrl } from '@/services/api/baseUrl';
 import { APP_VERSION, BUILD_HASH } from '@/version';
 
 const BUFFER_MAX = 500;
 const FLUSH_INTERVAL_MS = 30_000;
 const FLUSH_AT_SIZE = 100;
 const SID_KEY = 'telemetry:sid';
-const ENDPOINT = '/api/telemetry';
 
 class TelemetryService {
   private static instance: TelemetryService | null = null;
@@ -86,7 +86,7 @@ class TelemetryService {
     const body = batch.map((r) => JSON.stringify(r)).join('\n');
 
     // sendBeacon не поддерживает кастомные заголовки, поэтому передаем sid в query.
-    const url = `${ENDPOINT}?sid=${encodeURIComponent(this.sid)}`;
+    const url = apiUrl(`/api/telemetry?sid=${encodeURIComponent(this.sid)}`);
 
     try {
       const ok = navigator.sendBeacon(url, new Blob([body], { type: 'text/plain' }));

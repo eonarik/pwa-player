@@ -1,6 +1,7 @@
 // src/plugins/contextDeps.ts
 
 import type { LibraryWriter } from '@/services/library/LibraryWriter';
+import type { LocalDirRef } from '@/types/localRef';
 
 /**
  * Зависимости ядра, инъектируемые в PluginContext.
@@ -15,7 +16,7 @@ export interface PluginContextDeps {
   createWriter(): LibraryWriter;
 
   /** Получить папку скачиваний плагина (или null, если не выбрана). */
-  getDownloadDir: (pluginId: string) => Promise<FileSystemDirectoryHandle | null>;
+  getDownloadDir: (pluginId: string) => Promise<LocalDirRef | null>;
 }
 
 let deps: PluginContextDeps | null = null;

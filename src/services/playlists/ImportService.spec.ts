@@ -27,7 +27,7 @@ function makeTrack(artist: string, title: string, albumId = null): Track {
         pluginId: 'local',
         priority: 10,
         kind: 'local',
-        handle: {} as FileSystemFileHandle,
+        ref: { name: '', token: {} },
         folderId: asFolderId('f1'),
       },
     ],

@@ -4,6 +4,8 @@ import type { PluginContext, PluginSnapshot } from '../types';
 import type { Track, TrackSource, CloudTrackSource } from '@/types/track';
 import { newTrackSourceId } from '@/types/ids';
 import { pluginIdFromSource } from '@/plugins/registry';
+import { localDirs } from '@/services/localFiles';
+import type { LocalDirRef } from '@/types/localRef';
 import { isAudioFile } from '@/shared/audioExtensions';
 
 export function normalizeRemotePath(p: string | null | undefined): string {
@@ -15,19 +17,10 @@ export function normalizeRemotePath(p: string | null | undefined): string {
 }
 
 async function getDirByPath(
-  targetDir: FileSystemDirectoryHandle,
+  targetDir: LocalDirRef,
   relativePath: string,
-): Promise<FileSystemDirectoryHandle | null> {
-  const segments = relativePath.split('/').filter(Boolean);
-  let dir: FileSystemDirectoryHandle = targetDir;
-  try {
-    for (const seg of segments) {
-      dir = await dir.getDirectoryHandle(seg);
-    }
-    return dir;
-  } catch {
-    return null;
-  }
+): Promise<LocalDirRef | null> {
+  return localDirs().getDir(targetDir, relativePath);
 }
 
 export async function applyLocalMatchesForFolders(
@@ -65,9 +58,8 @@ export async function applyLocalMatchesForFolders(
     const dir = await getDirByPath(targetDir, urlPath);
     if (!dir) continue;
 
-    for await (const entry of dir.values()) {
-      if (entry.kind !== 'file') continue;
-      if (!isAudioFile(entry.name)) continue;
+    for (const entry of await localDirs().list(dir)) {
+      if (entry.isDirectory || !isAudioFile(entry.name)) continue;
 
       const fileRelPath = urlPath ? `${urlPath}/${entry.name}` : entry.name;
       let track = trackByRemotePath.get(fileRelPath);
@@ -94,7 +86,7 @@ export async function applyLocalMatchesForFolders(
         pluginId,
         priority: 10,
         kind: 'local',
-        handle: entry,
+        ref: entry.ref,
         folderId: cloudSource.folderId,
       };
 

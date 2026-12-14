@@ -3,6 +3,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Track, TrackSource } from '@/types/track';
 import type { TrackId } from '@/types/ids';
+import type { LocalDirRef, LocalFileRef } from '@/types/localRef';
 import type { DownloadTrackOptions, DownloadedTrackInfo, PluginContext } from '@/plugins/types';
 import type { ParsedId3, TrackMetadata } from '@/services/metadata/types';
 import type { DownloadProgress } from './active-downloads';
@@ -19,14 +20,17 @@ const h = vi.hoisted(() => ({
   loadPlugin: vi.fn(async (_id: string): Promise<unknown> => ({})),
   createPluginContext: vi.fn((_id: string) => ({}) as unknown as PluginContext),
   updateTrackSources: vi.fn((_id: TrackId, _sources: TrackSource[]) => undefined),
-  getPluginDir: vi.fn(async (_id: string) => ({ name: 'downloads' }) as unknown as FileSystemDirectoryHandle),
+  getPluginDir: vi.fn(
+    async (_id: string): Promise<LocalDirRef> => ({ name: 'downloads', token: {}, writable: true }),
+  ),
   parse: vi.fn(async (_file: File) => null as ParsedId3 | null),
   applyFromFile: vi.fn((_id: TrackId, _meta: TrackMetadata, _cover: Blob | null) => undefined),
+  readFile: vi.fn(async (ref: LocalFileRef) => ({ name: ref.name }) as File),
   downloadTrack: vi.fn(
     async (_c: PluginContext, _t: Track, _s: TrackSource, _o: DownloadTrackOptions): Promise<DownloadedTrackInfo> => ({
       relativePath: 'music/track.mp3',
       size: 1024,
-      handle: { name: 'track.mp3' } as unknown as FileSystemFileHandle,
+      ref: { name: 'track.mp3', token: {} },
     }),
   ),
   saveCache: vi.fn(async (_c: PluginContext) => undefined),
@@ -46,6 +50,13 @@ vi.mock('@/stores/library', () => ({
   createLibraryWriter: () => ({ updateTrackSources: h.updateTrackSources }),
 }));
 vi.mock('./DownloadSpaceService', () => ({ downloadSpaceService: { getPluginDir: h.getPluginDir } }));
+vi.mock('@/services/localFiles', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/services/localFiles')>();
+  return {
+    ...actual,
+    localFiles: () => ({ id: 'fsa' as const, canHandle: () => true, read: h.readFile }),
+  };
+});
 // Скачивание в локальную папку (облачное назначение тестируется в target/transfer).
 vi.mock('./target', () => ({
   resolveDownloadTarget: async () => ({ target: { kind: 'local' } }),

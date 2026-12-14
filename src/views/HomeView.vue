@@ -49,8 +49,8 @@ function onOpenSettings() {
 /**
  * Кому принадлежит OAuth-возврат `/?auth=ok`.
  *
- * Ядро не знает провайдеров авторизации и ключи localStorage плагинов —
- * оно опрашивает их по очереди. Первый признавший callback своим — победитель.
+ * Ядро не знает провайдеров авторизации и ключи localStorage плагинов,
+ * поэтому опрашивает их по очереди: первый признавший callback своим - победитель.
  */
 async function findAuthCallbackOwner(): Promise<PluginManifest | null> {
   for (const row of plugins.value) {

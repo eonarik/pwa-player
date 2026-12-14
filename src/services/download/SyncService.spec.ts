@@ -2,6 +2,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Track } from '@/types/track';
+import type { LocalDirRef } from '@/types/localRef';
 import { newFolderId, newTrackId, newTrackSourceId } from '@/types/ids';
 
 const h = vi.hoisted(() => ({
@@ -9,7 +10,7 @@ const h = vi.hoisted(() => ({
   loadPlugin: vi.fn(async (_id: string): Promise<Record<string, unknown>> => ({})),
   scan: vi.fn(async (_id: string): Promise<null> => null),
   hasSpace: true,
-  getPluginDir: vi.fn(async (_id: string): Promise<string> => '/dir'),
+  getPluginDir: vi.fn(async (_id: string): Promise<LocalDirRef> => ({ name: 'downloads', token: {}, writable: true })),
   getAllTracks: vi.fn((): Track[] => []),
   getTrack: vi.fn(),
   updateTrackSources: vi.fn(),
@@ -87,7 +88,7 @@ describe('SyncService', () => {
     h.getPlugins.mockReturnValue([]);
     h.getAllTracks.mockReturnValue([]);
     h.scan.mockResolvedValue(null);
-    h.getPluginDir.mockResolvedValue('/dir');
+    h.getPluginDir.mockResolvedValue({ name: 'downloads', token: {}, writable: true });
     h.loadPlugin.mockResolvedValue({});
   });
 

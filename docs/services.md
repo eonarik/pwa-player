@@ -4,8 +4,9 @@
 
 | Файл                           | Экспорты                            | Назначение                                                       |
 | ------------------------------ | ----------------------------------- | ---------------------------------------------------------------- |
-| `AudioService/index.ts`        | `AudioService`, `audioService`      | Реэкспорт singleton-экземпляра                                   |
-| `AudioService/AudioService.ts` | `class AudioService`, singleton     | HTMLAudioElement + HLS, load/unload/releaseCurrent/play/pause/seek/volume/muted |
+| `AudioService/index.ts`        | `audioService`, `HtmlAudioEngine`   | Выбор и экспорт активного движка (`audioService: PlaybackEngine`) |
+| `AudioService/PlaybackEngine.ts` | `interface PlaybackEngine`, `AudioLoadSource` | Контракт движка воспроизведения (ядро не знает реализацию) |
+| `AudioService/HtmlAudioEngine.ts` | `class HtmlAudioEngine`          | HTMLAudioElement + HLS, load/unload/releaseCurrent/play/pause/seek/volume/muted |
 | `AudioService/hls.ts`          | `HlsController`                     | Обёртка hls.js для потокового радио и стримов                    |
 | `AudioService/resources.ts`    | `ResourceHolder`                    | Управление objectURL (создание/освобождение Blob/File)           |
 | `AudioService/events.ts`       | `bindNativeEvents()`                | Привязка нативных audio-событий к внутреннему emitter            |
@@ -13,9 +14,11 @@
 | `resolveTrackSource.ts`        | `resolveTrackSource(track, source)` | Резолв конкретного `TrackSource` в `string \| File`              |
 | `toPlayableUrl.ts`             | `toPlayableUrl(url)`                | HLS-прокси для `.m3u8`, иначе — как есть                         |
 
-**Методы AudioService**: `on(event, listener): () => void`, `off(event, listener)`, `load(source: string | File | Blob)`, `unload()`, `releaseCurrent()`, `play()`, `pause()`, `toggle()`, `seek(time)`, `seekBy(delta)`, `setVolume(value)`, `setMuted(muted)`, `destroy()`. Getters: `element`, `currentTime`, `duration`, `paused`, `volume`, `muted`, `src`, `isLive`.
+**Контракт `PlaybackEngine`**: `on(event, listener): () => void`, `off(event, listener)`, `load(source: string | File | Blob)`, `unload()`, `releaseCurrent()`, `play(): Promise<void>`, `pause()`, `toggle()`, `seek(time)`, `seekBy(delta)`, `setVolume(value)`, `setMuted(muted)`, `destroy()`. Свойства: `currentTime`, `duration`, `paused`, `ended`, `volume`, `muted`, `isLive`.
 
-`emit()` — **private**. Публичный API — `on`/`off` (внутренний emitter, не конкурирует с `eventBus`).
+`emit()` — **private** внутри движка. Публичный API — `on`/`off` (внутренний emitter, не конкурирует с `eventBus`).
+
+**Движков две реализации не обязательно**: `HtmlAudioEngine` — для браузера и PWA. Нативный движок (M3, Media3 + MediaSession) подключается тем же контрактом, выбор — в `AudioService/index.ts`. У `HtmlAudioEngine` остаются вне контракта `element`, `src` — они нужны только DOM-реализации.
 
 **`resolveTrackSource(track, source)`** — принимает **конкретный** `TrackSource` (не выбирает по priority). Для `local` — `handle.getFile()`; для `cloud` — `apiClient.ensureAuth(pluginId)` + `plugin.buildStreamUrl(source)`; для `streaming` — `source.url`. Бросает `AuthError`, если сессия провайдера истекла.
 

@@ -83,6 +83,14 @@ server/src/
 | POST   | `/yandex-self/move`       | Перемещение                    |
 | PUT    | `/yandex-self/upload`     | Загрузка файла                 |
 
+Все маршруты, кроме `/auth`, `/logout` и `/auth/check`, требуют self-сессии.
+В браузере она живёт в cookie (`req.session.selfAuth`). В APK cookie до WebView
+не доходит, поэтому `POST /yandex-self/auth` дополнительно возвращает `token`:
+клиент хранит его локально и присылает заголовком `X-Self-Token`. Для
+`/download`, адрес которого становится `src` у `<audio>`, допускается
+`?token=` (теги заголовки не отправляют). Self-токен живёт 30 дней, хранится
+в памяти сервера и сбрасывается его перезапуском; cookie-сессия в приоритете.
+
 ### Zvuk (prefix: `/api/zvuk`)
 
 | Method | Path                            | Описание                         |
@@ -122,8 +130,8 @@ server/src/
 
 ### Playlist Import (prefix: `/api/import`)
 
-| Method | Path            | Описание                                              |
-| ------ | --------------- | ----------------------------------------------------- |
+| Method | Path             | Описание                                               |
+| ------ | ---------------- | ------------------------------------------------------ |
 | GET    | `/playlist?url=` | Публичный плейлист по ссылке (Яндекс Музыка, СберЗвук) |
 
 Ответ: `{ name, tracks: [{ artist, title, album, duration }] }`.
@@ -134,17 +142,49 @@ server/src/
 
 Ошибка: `{ error, reason }`, где `reason` — машинная причина для показа в UI:
 
-| reason                     | HTTP | Смысл                                        |
-| -------------------------- | ---- | -------------------------------------------- |
-| `VALIDATION_ERROR`         | 400  | Пустой или неподдерживаемый url              |
-| `AUTH_ERROR`               | 401  | Не задан `ZVUK_TOKEN`                        |
-| `YANDEX_PRIVATE_OR_MISSING`| 404  | Плейлист приватный или удалён                |
-| `ZVUK_PLAYLIST_NOT_FOUND`  | 404  | Плейлист приватный или удалён                |
-| `YANDEX_NETWORK_ERROR`     | 502  | Яндекс Музыка недоступна                     |
-| `YANDEX_UPSTREAM_ERROR`    | 502  | Яндекс Музыка ответила ошибкой               |
+| reason                      | HTTP | Смысл                           |
+| --------------------------- | ---- | ------------------------------- |
+| `VALIDATION_ERROR`          | 400  | Пустой или неподдерживаемый url |
+| `AUTH_ERROR`                | 401  | Не задан `ZVUK_TOKEN`           |
+| `YANDEX_PRIVATE_OR_MISSING` | 404  | Плейлист приватный или удалён   |
+| `ZVUK_PLAYLIST_NOT_FOUND`   | 404  | Плейлист приватный или удалён   |
+| `YANDEX_NETWORK_ERROR`      | 502  | Яндекс Музыка недоступна        |
+| `YANDEX_UPSTREAM_ERROR`     | 502  | Яндекс Музыка ответила ошибкой  |
 
 Яндекс отдаёт `playlist-not-found` и для приватного, и для несуществующего плейлиста,
 различить их без авторизации невозможно, поэтому причины объединены.
+
+## CORS и cross-site cookie
+
+CORS проверяется только при наличии заголовка `Origin`. Разрешённые origin
+перечисляются в `FRONTEND_ORIGIN` через запятую, неизвестный даёт
+`500 Not allowed by CORS`:
+
+| Origin                  | Кто ходит                                         |
+| ----------------------- | ------------------------------------------------- |
+| `https://cuei.ru`       | веб: POST/PUT присылает `Origin` даже same-origin |
+| `https://www.cuei.ru`   | веб по www-адресу, если он используется           |
+| `https://localhost`     | APK: WebView Capacitor, `androidScheme: 'https'`  |
+| `http://localhost:5173` | dev-сервер Vite                                   |
+
+Значение читается при старте процесса, после правки нужен перезапуск:
+`pm2 restart cuei-backend` (или `docker compose up -d backend`).
+
+API из APK ходит с другого origin (`https://localhost` → `https://cuei.ru`),
+поэтому cookie сессии должна быть cross-site: `CROSS_SITE_COOKIES=true` включает
+`SameSite=None; Secure`, а без HTTPS браузер такую cookie не сохранит. Клиент
+обязан отправлять запросы с `credentials: 'include'`.
+
+`add_header Access-Control-Allow-*` во фронт-вебсервере для `/api/` ставить
+нельзя: nginx перекроет заголовки бэкенда, и браузер отклонит ответ. Заголовки
+CORS формирует только Express. Исключение — `hls-proxy`: он сам отдаёт
+`Access-Control-Allow-Origin: *`, запросы идут без cookie.
+
+```bash
+# ожидаем 200, Access-Control-Allow-Origin: https://localhost
+# и Access-Control-Allow-Credentials: true
+curl -sS -o /dev/null -D - -H 'Origin: https://localhost' https://cuei.ru/api/health
+```
 
 ## Middleware
 
@@ -171,3 +211,14 @@ Yandex OAuth 2.0 с PKCE (S256):
 2. `/auth/yandex/callback` → обмен code на access_token + refresh_token
 3. Passport хранит токены в сессии (`req.user.accessToken`)
 4. Фронтенд получает `req.user` через cookie `connect.sid`
+
+Адрес callback различается:
+
+- `YANDEX_REDIRECT_URI` — вход из APK (внешний браузер) и общий запасной адрес;
+- `YANDEX_REDIRECT_URI_WEB` — веб и PWA: callback приходит на origin фронта
+  через vite-proxy, поэтому cookie `connect.sid` остаётся на том же хосте, что и
+  приложение, и state из сессии находится.
+
+Адрес выбирается на `/start` и живёт в `req.session.oauthCallbackURL`: при обмене
+`code -> token` нужен ровно тот же `redirect_uri`, что ушёл в authorize. Оба
+адреса должны быть зарегистрированы в кабинете Яндекса.

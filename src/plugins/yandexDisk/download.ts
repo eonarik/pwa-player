@@ -2,6 +2,8 @@
 
 import type { PluginContext, DownloadTrackOptions, DownloadedTrackInfo } from '../types';
 import type { Track, TrackSource } from '@/types/track';
+import type { LocalDirRef } from '@/types/localRef';
+import { localDirs } from '@/services/localFiles';
 import { downloadUrlToFile } from '@/services/download/downloadUrlToFile';
 
 export interface DownloadDeps {
@@ -29,14 +31,14 @@ export async function downloadTrackToDir(
     onProgress: options.onProgress,
     signal: options.signal,
   });
-  return { relativePath, size: result.size, handle: result.handle };
+  return { relativePath, size: result.size, ref: result.ref };
 }
 
 export async function removeDownloadedFromDir(
   _context: PluginContext,
   _track: Track,
   source: TrackSource,
-  targetDir: FileSystemDirectoryHandle,
+  targetDir: LocalDirRef,
 ): Promise<void> {
   if (source.kind !== 'local') return;
   if (!source.relativePath) return;
@@ -46,9 +48,9 @@ export async function removeDownloadedFromDir(
   if (!fileName) return;
 
   try {
-    let dir = targetDir;
-    for (const seg of segments) dir = await dir.getDirectoryHandle(seg);
-    await dir.removeEntry(fileName);
+    const dir = await localDirs().getDir(targetDir, segments.join('/'));
+    if (!dir) return;
+    await localDirs().removeFile(dir, source.relativePath);
   } catch (err) {
     if (err instanceof DOMException && err.name === 'NotFoundError') return;
     throw err;

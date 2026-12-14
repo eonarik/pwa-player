@@ -49,7 +49,7 @@ export async function restoreFromLocalFilesImpl(
   }
 
   for (const [relativePath, fileInfo] of filesMap.entries()) {
-    if (!isAudioFile(fileInfo.handle.name)) continue;
+    if (!isAudioFile(fileInfo.ref.name)) continue;
 
     const parts = relativePath.split('/');
     const fileName = parts.pop()!;
@@ -88,7 +88,7 @@ export async function restoreFromLocalFilesImpl(
         pluginId,
         priority: 10,
         kind: 'local',
-        handle: fileInfo.handle,
+        ref: fileInfo.ref,
         folderId: parentId,
       },
     });

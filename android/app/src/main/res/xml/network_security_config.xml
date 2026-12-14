@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Резерв на случай, если dev-сервер временно поднят по http: Android режет такой
+  запрос как cleartext ещё до отправки. Разрешён только адрес dev-сервера,
+  остальное идёт по https. Обычно сервер работает по https с самоподписанным
+  сертификатом, и файл не используется.
+-->
+<network-security-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">192.168.0.105</domain>
+    </domain-config>
+</network-security-config>
