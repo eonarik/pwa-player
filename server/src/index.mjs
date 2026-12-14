@@ -1,9 +1,6 @@
 // server/src/index.mjs
 
 import 'dotenv/config';
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { createServer } from 'node:https';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import cors from 'cors';
@@ -11,6 +8,7 @@ import { sessionMiddleware } from './core/session.js';
 import { bearerToken } from './core/middleware/bearerToken.js';
 import { passport } from './core/passport.js';
 import { mountModules } from './modules.js';
+import { createAppServer } from './shared/createAppServer.js';
 import { logger } from './shared/logger.js';
 import { cleanupTelemetry } from './plugins/telemetry/cleanup.js';
 
@@ -60,27 +58,26 @@ export default app;
 
 const PORT = Number(process.env.PORT ?? 3000);
 
-// HTTPS включается наличием сертификата server/certs/key.pem и cert.pem.
-// Нужен, чтобы redirect_uri совпадал с зарегистрированным в кабинете Яндекса:
-// WebView Capacitor живёт на https://localhost, и http-сервер даёт mixed content.
+// На проде TLS терминирует nginx, поэтому там HTTPS не задан: иначе nginx шлёт
+// plain http на TLS-порт и отвечает 502. Локально HTTPS=true поднимает TLS
+// (см. server/src/shared/createAppServer.js).
 const CERTS_DIR = fileURLToPath(new URL('../certs', import.meta.url));
-const TLS_KEY = join(CERTS_DIR, 'key.pem');
-const TLS_CERT = join(CERTS_DIR, 'cert.pem');
-const useTls = process.env.HTTPS !== 'false' && existsSync(TLS_KEY) && existsSync(TLS_CERT);
+const { server, tls } = createAppServer(app, { https: process.env.HTTPS, certsDir: CERTS_DIR });
 
-if (useTls) {
-  const options = {
-    key: readFileSync(TLS_KEY),
-    cert: readFileSync(TLS_CERT),
-  };
-  createServer(options, app).listen(PORT, () => {
-    logger.info(`[server] listening on https://localhost:${PORT}`);
-  });
-} else {
-  createServer(app).listen(PORT, () => {
-    logger.info(`[server] listening on http://localhost:${PORT}`);
-  });
-}
+server.on('error', (err) => {
+  if (err?.code === 'EADDRINUSE') {
+    logger.error(
+      `[server] порт ${PORT} занят: останови старый процесс (pm2 stop cuei-backend / docker compose down) или задай другой PORT в server/.env`,
+    );
+  } else {
+    logger.error(`[server] listen failed: ${err?.message ?? err}`);
+  }
+  process.exit(1);
+});
+
+server.listen(PORT, () => {
+  logger.info(`[server] listening on ${tls.enabled ? 'https' : 'http'}://localhost:${PORT}`);
+});
 
 // Cleanup телеметрии: при старте и раз в сутки.
 if (process.env.TELEMETRY_ENABLED !== 'false') {

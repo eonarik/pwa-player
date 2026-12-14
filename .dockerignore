@@ -3,3 +3,13 @@ node_modules
 dist
 .git
 .github
+
+# Приватные артефакты dev-окружения в прод-образ не нужны: сертификаты включают
+# TLS на бэкенде (на проде TLS терминирует nginx), .env перекрывается env_file
+# из docker-compose, сессии и телеметрия живут в volume, спеки не исполняются.
+server/certs
+server/.env
+server/.sessions
+server/.telemetry
+server/src/**/*.spec.js
+server/src/**/__fixtures__

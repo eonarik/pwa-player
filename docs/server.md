@@ -186,6 +186,79 @@ CORS формирует только Express. Исключение — `hls-prox
 curl -sS -o /dev/null -D - -H 'Origin: https://localhost' https://cuei.ru/api/health
 ```
 
+## Запуск на проде
+
+Сервер поднимается одним способом: либо pm2, либо docker compose. Два сразу дерутся
+за порт 3000 и дают `EADDRINUSE`.
+
+```bash
+# pm2: cwd берётся из server/ecosystem.config.js, проверь, что путь совпадает
+cd /var/www/cuei-player/pwa-player/server
+pm2 start ecosystem.config.js --only cuei-backend
+pm2 save && pm2 startup
+pm2 logs cuei-backend --lines 50 --nostream
+
+# docker compose (из корня репозитория)
+docker compose up -d --build backend
+docker logs --tail 50 cuei-backend
+```
+
+В Docker-образ попадает `server/` без `certs`, `.env`, сессий и спек
+(`.dockerignore`), поэтому бэкенд в контейнере всегда поднимается по http, а TLS
+и CORS задаются через `server/.env`:
+
+```bash
+FRONTEND_ORIGIN=https://cuei.ru,https://www.cuei.ru,https://localhost
+CROSS_SITE_COOKIES=true
+```
+
+`docker compose restart` не перечитывает `env_file`, после правки `.env` нужен
+`docker compose up -d --force-recreate backend`.
+
+TLS на проде терминирует nginx, поэтому в `server/.env` нужен `HTTPS=false`, а каталог
+`server/certs/` на прод не копируется. Иначе бэкенд поднимается по https на 3000,
+nginx ходит по http и отдаёт 502 (`SSL_do_handshake` в error.log).
+
+## Диагностика 502 и EADDRINUSE
+
+| Симптом                                              | Причина                                                       |
+| ---------------------------------------------------- | ------------------------------------------------------------- |
+| `EADDRINUSE` при старте                              | порт 3000 держит старый процесс: pm2, docker-proxy, nohup     |
+| 502 от nginx                                         | за портом нет http-ответа: TLS-рассинхрон или упавший процесс |
+| `pm2 list` пуст без sudo                             | pm2 работает под другим пользователем или PM2_HOME            |
+| `Empty reply` на http и `handshake_failure` на https | бэкенд слушает TLS, клиент ходит http                         |
+
+Последняя строка означает, что сервер поднялся по https, а nginx проксирует
+`http://127.0.0.1:3000`. Проверить режим можно так: `curl http://127.0.0.1:3000/api/health`
+должен вернуть json, `curl -k https://127.0.0.1:3000/api/health` в этом случае
+падает на handshake. Лечится `HTTPS=false` в `server/.env` либо отсутствием
+`server/certs` (TLS включает только `HTTPS=true` плюс пара сертификатов).
+
+Признак успешного старта в логах: `[server] listening on http://localhost:3000`.
+Если строки нет, процесс не дошёл до `listen`, и причина выше в выводе контейнера.
+
+```bash
+# кто держит 3000 и что это за процесс
+sudo ss -ltnp | grep ':3000'
+ps -eo pid,user,etime,cmd | grep -E 'node|docker-proxy' | grep -v grep
+docker ps -a --format '{{.Names}}\t{{.Status}}\t{{.Ports}}'
+
+# режим бэкенда в обход nginx: один из запросов должен дать 200
+curl -sS -o /dev/null -w 'http %{http_code}\n' http://127.0.0.1:3000/api/health
+curl -sk -o /dev/null -w 'https %{http_code}\n' https://127.0.0.1:3000/api/health
+
+# pm2 под другим пользователем
+pm2 list; sudo -i pm2 list; ls -la /root/.pm2 ~/.pm2
+
+# почему nginx не достучался
+sudo tail -30 /var/log/nginx/error.log
+sudo nginx -T | grep -B2 -A6 'location /api'
+```
+
+`connect() failed (111: Connection refused)` значит за портом нет живого приложения,
+часто docker-proxy держит порт, пока контейнер перезапускается.
+`SSL_do_handshake() failed` значит рассинхрон http/TLS между nginx и бэкендом.
+
 ## Middleware
 
 1. `cors` — разрешённые origin из `FRONTEND_ORIGIN`

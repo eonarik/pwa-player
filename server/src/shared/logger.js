@@ -5,7 +5,9 @@ function ts() {
 }
 
 export const logger = {
-  info(...args) {},
+  info(...args) {
+    console.log(`[${ts()}] [info]`, ...args);
+  },
   warn(...args) {
     console.warn(`[${ts()}] [warn]`, ...args);
   },
