@@ -1,6 +1,7 @@
 // src/services/api/ApiClient.ts
 
 import { AuthError, ServerError, NetworkError } from './errors';
+import { resolveUrl } from './baseUrl';
 
 export interface AuthProvider {
   /** Уникальный id провайдера (совпадает с pluginId). */
@@ -148,7 +149,7 @@ class ApiClient {
     };
 
     try {
-      return await fetch(url, { credentials: 'include', ...init, headers });
+      return await fetch(resolveUrl(url), { credentials: 'include', ...init, headers });
     } catch (err) {
       throw new NetworkError(err);
     }

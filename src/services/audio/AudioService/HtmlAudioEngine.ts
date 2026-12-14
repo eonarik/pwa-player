@@ -1,15 +1,18 @@
-// src/services/audio/AudioService/AudioService.ts
+// src/services/audio/AudioService/HtmlAudioEngine.ts
 
 import type { AudioEventMap, AudioEventName, AudioListener } from '../types';
+import type { AudioLoadSource, PlaybackEngine } from './PlaybackEngine';
 import { HlsController } from './hls';
 import { ResourceHolder } from './resources';
 import { bindNativeEvents, type NativeEventHandlers } from './events';
 import { telemetry } from '@/services/telemetry';
 import { logger } from '@/utils/logger';
 
-export class AudioService {
-  private static instance: AudioService | null = null;
-
+/**
+ * Движок воспроизведения на HTMLAudioElement.
+ * Используется в браузере и в PWA-сборке.
+ */
+export class HtmlAudioEngine implements PlaybackEngine {
   private audio: HTMLAudioElement;
   private hls: HlsController;
   private resources: ResourceHolder;
@@ -21,19 +24,12 @@ export class AudioService {
 
   private currentSrc: string | null = null;
 
-  private constructor() {
+  constructor() {
     this.audio = new Audio();
     this.audio.preload = 'metadata';
     this.hls = new HlsController();
     this.resources = new ResourceHolder();
     this.nativeEvents = bindNativeEvents(this.audio, (event, payload) => this.emit(event, payload));
-  }
-
-  static getInstance(): AudioService {
-    if (!AudioService.instance) {
-      AudioService.instance = new AudioService();
-    }
-    return AudioService.instance;
   }
 
   on<K extends AudioEventName>(event: K, listener: AudioListener<K>): () => void {
@@ -54,12 +50,12 @@ export class AudioService {
       try {
         listener(payload);
       } catch (err) {
-        logger.error(`[AudioService] listener error on "${event}"`, err);
+        logger.error(`[HtmlAudioEngine] listener error on "${event}"`, err);
       }
     });
   }
 
-  load(source: string | File | Blob): void {
+  load(source: AudioLoadSource): void {
     const startTs = performance.now();
     const kind =
       typeof source === 'string'
@@ -157,11 +153,10 @@ export class AudioService {
     }
   }
 
-  // ... pause, toggle, seek, seekBy, setVolume, setMuted — без инструментации
-
   pause(): void {
+    // Нативное событие `pause` приходит от элемента синхронно, поэтому
+    // отдельный emit не нужен — иначе подписчики получают паузу дважды.
     this.audio.pause();
-    this.emit('pause', undefined as void);
   }
 
   toggle(): Promise<void> | void {
@@ -191,9 +186,11 @@ export class AudioService {
     this.audio.muted = muted;
   }
 
+  /** DOM-элемент нужен только html-реализации и её тестам. */
   get element(): HTMLAudioElement {
     return this.audio;
   }
+
   get currentTime(): number {
     return this.audio.currentTime;
   }
@@ -202,6 +199,9 @@ export class AudioService {
   }
   get paused(): boolean {
     return this.audio.paused;
+  }
+  get ended(): boolean {
+    return this.audio.ended;
   }
   get volume(): number {
     return this.audio.volume;
@@ -226,6 +226,5 @@ export class AudioService {
     this.currentSrc = null;
     this.audio.removeAttribute('src');
     this.audio.load();
-    AudioService.instance = null;
   }
 }

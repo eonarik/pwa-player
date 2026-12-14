@@ -1,8 +1,15 @@
 // src/composables/usePluginsList.ts
 
-import { ref, computed, onMounted, onUnmounted } from 'vue';
-import { getPlugins, loadPlugin, setPluginDisconnected, isPluginActivated } from '@/plugins/registry';
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
+import {
+  getPlugins,
+  loadPlugin,
+  setPluginDisconnected,
+  isPluginActivated,
+  registryVersion,
+} from '@/plugins/registry';
 import { downloadSpaceService } from '@/services/download/DownloadSpaceService';
+import { localDirs } from '@/services/localFiles';
 import type { PluginManifest, LibrarySource } from '@/plugins/types';
 import { logger } from '@/utils/logger';
 import { diagError, diagInfo } from '@/utils/pluginDiagnostics';
@@ -103,15 +110,47 @@ export function usePluginsList() {
     }
   }
 
+  /**
+   * Пересчитать статусы после изменения флагов в ядре (connect/disconnect/
+   * reset/activate). Плагин остаётся источником истины о своём флаге, ядро
+   * лишь сообщает, что его стоит перечитать: без этого карточка после
+   * OAuth-диплинка осталась бы "отключена".
+   */
+  function syncDisconnectedFromRegistry(): void {
+    const changed: PluginMeta[] = [];
+
+    const next = pluginMetas.value.map((meta) => {
+      const actual = meta.plugin.isDisconnected?.() ?? false;
+      if (actual === meta.isDisconnected) return meta;
+
+      const updated: PluginMeta = { ...meta, isDisconnected: actual };
+      changed.push(updated);
+      return updated;
+    });
+
+    if (changed.length === 0) return;
+    pluginMetas.value = next;
+
+    for (const meta of changed) {
+      if (meta.isDisconnected) {
+        sessionStatuses.value = { ...sessionStatuses.value, [meta.manifest.id]: 'expired' };
+        continue;
+      }
+      void checkSessionFor(meta.plugin, meta.manifest.id);
+    }
+  }
+
+  watch(registryVersion, () => {
+    if (isUnmounted) return;
+    syncDisconnectedFromRegistry();
+  });
+
   async function checkLocalFiles(pluginId: string): Promise<boolean> {
     if (!downloadSpaceService.hasSpace.value) return false;
     try {
       const dir = await downloadSpaceService.getPluginDirIfExists(pluginId);
       if (!dir) return false;
-      for await (const _entry of dir.values()) {
-        return true;
-      }
-      return false;
+      return (await localDirs().list(dir)).length > 0;
     } catch {
       return false;
     }

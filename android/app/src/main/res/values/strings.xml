@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">CUEI</string>
+    <string name="title_activity_main">CUEI</string>
+    <string name="package_name">ru.cuei.player</string>
+    <string name="custom_url_scheme">ru.cuei.player</string>
+</resources>

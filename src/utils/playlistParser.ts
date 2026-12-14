@@ -1,6 +1,7 @@
 // src/utils/playlistParser.ts
 
 import type { PlaylistExportTrack } from '@/types/collection';
+import { apiUrl } from '@/services/api/baseUrl';
 
 interface RawJSONTrack {
   artist?: string;
@@ -203,7 +204,7 @@ function readFailure(data: unknown): RemotePlaylistFailure {
 async function fetchRemotePlaylist(url: string): Promise<RemotePlaylistResult> {
   let res: Response;
   try {
-    res = await fetch(`${IMPORT_ENDPOINT}?url=${encodeURIComponent(url)}`);
+    res = await fetch(apiUrl(`${IMPORT_ENDPOINT}?url=${encodeURIComponent(url)}`));
   } catch (err) {
     console.warn('[playlist-import] request failed', err);
     return { ok: false, failure: { message: 'Сервер импорта недоступен', reason: 'NETWORK_ERROR' } };

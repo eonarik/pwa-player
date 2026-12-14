@@ -17,7 +17,7 @@ export function createLibraryRefs(): LibraryRefs {
   return {
     // deep ref: computed свойства полагаются на реактивность при
     // s.tracks[id] = track / delete s.tracks[id].
-    // Host-объекты (FileSystemFileHandle) пропускаются Vue — не вызывают ошибок.
+    // Host-объекты (токен в LocalFileRef) пропускаются Vue — не вызывают ошибок.
     // Переход на shallowRef потребовал бы замены ~40 мутаций на spread-присваивание;
     // нецелесообразно — нет подтверждённых проблем с производительностью.
     tracks: ref({} as Record<TrackId, Track>),

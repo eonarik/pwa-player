@@ -59,8 +59,8 @@ export function getPlayability(track: Track | null | undefined, ctx: Playability
 
   if (track.sources.length === 0) return 'missing';
 
-  // local-source с handle → playable
-  if (track.sources.some((s) => s.kind === 'local' && s.handle)) {
+  // local-source с ссылкой на файл → playable
+  if (track.sources.some((s) => s.kind === 'local' && s.ref)) {
     return 'playable';
   }
 

@@ -4,6 +4,7 @@
   "include": [
     "vite.config.*",
     "vitest.config.*",
+    "capacitor.config.*",
     "cypress.config.*",
     "playwright.config.*",
     "eslint.config.*",

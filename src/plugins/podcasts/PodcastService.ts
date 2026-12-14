@@ -1,6 +1,7 @@
 // src/plugins/podcasts/PodcastService.ts
 
 import type { Episode, Podcast } from './types';
+import { apiUrl } from '@/services/api/baseUrl';
 
 const ITUNES_SEARCH_URL = 'https://itunes.apple.com/search';
 const ITUNES_LOOKUP_URL = 'https://itunes.apple.com/lookup';
@@ -50,7 +51,7 @@ export class PodcastService {
    * Загружает и парсит RSS-ленту подкаста через прокси.
    */
   async fetchFeed(feedUrl: string): Promise<{ podcast: Podcast; episodes: Episode[] }> {
-    const res = await fetch(this.proxyRss(feedUrl), {
+    const res = await fetch(apiUrl(this.proxyRss(feedUrl)), {
       headers: { Accept: 'application/xml, text/xml' },
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
@@ -87,7 +88,7 @@ export class PodcastService {
       ? `${APPLE_CHARTS_URL}/${country}/podcasts/top/${limit}/podcasts.json?genre=${genre}`
       : `${APPLE_CHARTS_URL}/${country}/podcasts/top/${limit}/podcasts.json`;
 
-    const chartRes = await fetch(this.proxyRss(chartUrl), {
+    const chartRes = await fetch(apiUrl(this.proxyRss(chartUrl)), {
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
 
@@ -98,7 +99,7 @@ export class PodcastService {
     if (entries.length === 0) return [];
 
     const ids = entries.map((e) => e.id).join(',');
-    const lookupRes = await fetch(this.proxyRss(`${ITUNES_LOOKUP_URL}?id=${ids}&entity=podcast`), {
+    const lookupRes = await fetch(apiUrl(this.proxyRss(`${ITUNES_LOOKUP_URL}?id=${ids}&entity=podcast`)), {
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
 
@@ -127,7 +128,7 @@ export class PodcastService {
       country: 'RU',
     });
 
-    const res = await fetch(this.proxyRss(`${ITUNES_SEARCH_URL}?${params.toString()}`), {
+    const res = await fetch(apiUrl(this.proxyRss(`${ITUNES_SEARCH_URL}?${params.toString()}`)), {
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
 

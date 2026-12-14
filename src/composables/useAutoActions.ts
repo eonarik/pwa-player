@@ -10,6 +10,7 @@ import { runAutoFetch } from '@/services/metadata/runAutoFetch';
 import { downloadSpaceService } from '@/services/download/DownloadSpaceService';
 import { downloadOrchestrator } from '@/services/download/DownloadOrchestrator';
 import { resolveDownloadTarget } from '@/services/download/target';
+import { localFiles } from '@/services/localFiles';
 import {
   pluginCanDownload,
   isStreamingPlugin,
@@ -59,7 +60,7 @@ export function useAutoActions() {
       const localSource = libTrack.sources.find((s) => s.kind === 'local');
       if (localSource && !libTrack.hasId3Tags) {
         try {
-          const file = await localSource.handle.getFile();
+          const file = await localFiles().read(localSource.ref);
           const parsed = await metadataWorkerService.parse(file);
 
           if (parsed) {

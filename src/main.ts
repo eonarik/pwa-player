@@ -31,14 +31,31 @@ import { useUiSettingsStore } from './stores/uiSettings';
 import { initTooltip, tooltip } from './directives/tooltip';
 import { getExtensionRoutes, loadExtensions } from './plugins/extensions';
 import { setPluginContextDeps } from './plugins/contextDeps';
+import { initLocalFiles } from './services/localFiles';
 import { themeService } from './services/ui/ThemeService';
 import { metadataService } from './services/metadata/MetadataService';
 import { setupFileHandlers } from '@/services/files/setupHandlers';
+import { listenOAuthDeeplink, onOAuthResult } from '@/services/auth/deepLinkAuth';
+import { applyOAuthResult } from '@/services/auth/applyOAuthResult';
+import { isNativePlatform } from '@/services/platform';
 import { albumService } from './services/persistence/AlbumService.ts';
 import { flushLibrary } from './stores/library/store/persist.ts';
 import { logger } from '@/utils/logger';
 
 async function bootstrap() {
+  // Адаптер локального хранилища выбирается по платформе до всех обращений к ФС.
+  await initLocalFiles();
+
+  // В APK вход идёт во внешнем браузере и возвращается диплинком.
+  // На вебе слушать нечего: там результат приходит на `/?auth=ok`.
+  if (isNativePlatform()) {
+    void listenOAuthDeeplink().then(() => {
+      onOAuthResult((result) => {
+        void applyOAuthResult(result);
+      });
+    });
+  }
+
   // Composition root: внедряем зависимости ядра в контексты плагинов.
   // plugins/context.ts не импортирует stores/* напрямую — это разрывает
   // рантайм-цикл в графе импортов.

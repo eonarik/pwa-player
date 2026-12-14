@@ -6,7 +6,7 @@ import { createPluginContext } from '@/plugins/context';
 import { createLibraryWriter } from '@/stores/library';
 import { downloadOrchestrator } from './DownloadOrchestrator';
 import { downloadSpaceService } from './DownloadSpaceService';
-import { getFileHandleFromPath } from './getFileFromPath';
+import { getFileRefFromPath } from './getFileFromPath';
 import { toastService } from '@/services/ui/ToastService';
 import { eventBus } from '@/services/events/bus';
 import type { SyncReport, SyncIssues, SelectedIssues } from './types';
@@ -53,8 +53,8 @@ class SyncService {
       const writer = createLibraryWriter();
 
       for (const [trackId, relativePath] of scanResult.downloaded) {
-        const handle = await getFileHandleFromPath(targetDir, relativePath);
-        if (!handle) continue;
+        const ref = await getFileRefFromPath(targetDir, relativePath);
+        if (!ref) continue;
 
         const track = writer.getTrack(trackId as TrackId);
         if (!track) continue;
@@ -68,7 +68,7 @@ class SyncService {
           pluginId: cloudSource.pluginId,
           priority: 10,
           kind: 'local',
-          handle,
+          ref,
           folderId: cloudSource.folderId,
         };
         const nextSources = [localSource, ...track.sources.filter((s) => s.kind !== 'local')].sort(
@@ -130,8 +130,8 @@ class SyncService {
           if (!scanResult) continue;
 
           for (const [trackId, relativePath] of scanResult.downloaded) {
-            const handle = await getFileHandleFromPath(targetDir, relativePath);
-            if (!handle) continue;
+            const ref = await getFileRefFromPath(targetDir, relativePath);
+            if (!ref) continue;
 
             const track = writer.getTrack(trackId);
             if (!track) continue;
@@ -144,7 +144,7 @@ class SyncService {
               pluginId: cloudSource.pluginId,
               priority: 10,
               kind: 'local',
-              handle,
+              ref,
               folderId: cloudSource.folderId,
             };
             const nextSources = [localSource, ...track.sources.filter((s) => s.kind !== 'local')].sort(

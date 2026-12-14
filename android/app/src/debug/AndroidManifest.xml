@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Только debug-вариант: разрешает cleartext HTTP к локальному серверу разработки,
+  если его подняли по http (VITE_API_BASE_URL вида http://192.168.x.x:3000).
+  В release cleartext запрещён.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:usesCleartextTraffic="true" />
+</manifest>

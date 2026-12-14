@@ -20,6 +20,7 @@
 - **Бэкенд:** Node.js 22, Express.
 - **Хранение данных:** IndexedDB (idb-keyval), File System Access API.
 - **Инфраструктура:** PWA (vite-plugin-pwa), Nginx, PM2.
+- **Мобильный клиент:** Capacitor 8 (Android-обёртка, WebView на `https://localhost`).
 
 ## Установка и запуск
 
@@ -40,6 +41,16 @@ yarn build
 # Прогнать тесты
 yarn test:unit --run
 ```
+
+## Приложение для Android
+
+Веб-клиент оборачивается в Capacitor, поэтому APK работает офлайн так же, как PWA. Сборка требует JDK 21 и Android SDK 36.
+
+```bash
+yarn apk:prod   # сборка release-APK, подпись и публикация в public/assets/android
+```
+
+Файл публикуется как `cuei-<версия>.apk` и `cuei-latest.apk`, Vite переносит каталог в `dist`. В веб-версии в `Настройки → О приложении` появляется ссылка «Скачать APK», если файл действительно опубликован. Версия и `versionCode` берутся из `package.json`. Подпись, вход через диплинк и требования к CORS описаны в [docs/native.md](docs/native.md).
 
 ## Плагины (источники)
 

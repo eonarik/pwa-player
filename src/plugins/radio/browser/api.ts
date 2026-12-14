@@ -1,6 +1,7 @@
 // src/plugins/radio/browser/api.ts
 
 import { logger } from '@/utils/logger';
+import { apiUrl } from '@/services/api/baseUrl';
 import type { RadioStation, RadioStationSearchQuery } from './types';
 
 const API_BASE = '/api/radio-browser';
@@ -51,17 +52,17 @@ export function stationsSearchUrl(query: RadioStationSearchQuery): string {
   if (query.tagList && query.tagList.length > 0) params.set('tagList', query.tagList.join(','));
   if (query.hideBroken !== false) params.set('hidebroken', 'true');
 
-  return `${API_BASE}/json/stations/search?${params.toString()}`;
+  return `${apiUrl(API_BASE)}/json/stations/search?${params.toString()}`;
 }
 
 /** URL списка стран. */
 export function countriesUrl(): string {
-  return `${API_BASE}/json/countries`;
+  return `${apiUrl(API_BASE)}/json/countries`;
 }
 
 /** URL списка тегов, отсортированного по числу станций. */
 export function tagsUrl(limit: number): string {
-  return `${API_BASE}/json/tags?hidebroken=true&order=stationcount&reverse=true&limit=${limit}`;
+  return `${apiUrl(API_BASE)}/json/tags?hidebroken=true&order=stationcount&reverse=true&limit=${limit}`;
 }
 
 /** URL станций по тегу. */
@@ -70,7 +71,7 @@ export function stationsByTagUrl(tag: string, limit: number, hideBroken: boolean
   params.set('limit', String(limit));
   if (hideBroken) params.set('hidebroken', 'true');
 
-  return `${API_BASE}/json/stations/bytag/${encodeURIComponent(tag)}?${params.toString()}`;
+  return `${apiUrl(API_BASE)}/json/stations/bytag/${encodeURIComponent(tag)}?${params.toString()}`;
 }
 
 /**

@@ -30,7 +30,7 @@ function makeTrack(overrides: Partial<Track> = {}): Track {
         pluginId: 'local',
         priority: 10,
         kind: 'local',
-        handle: {} as FileSystemFileHandle,
+        ref: { name: '', token: {} },
         folderId: newFolderId(),
       },
     ],

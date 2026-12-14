@@ -31,7 +31,7 @@ function localSource(): TrackSource {
     pluginId: 'yandex-disk',
     priority: 10,
     kind: 'local',
-    handle: { name: 'track.mp3' } as FileSystemFileHandle,
+    ref: { name: 'track.mp3', token: {} },
     folderId: newFolderId(),
   };
 }

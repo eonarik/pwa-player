@@ -6,6 +6,7 @@ import type { PluginSnapshot } from '../types';
 import type { FolderId } from '@/types/ids';
 import { newFolderId } from '@/types/ids';
 import { fileSystemService } from './FileSystemService';
+import { localDirs } from '@/services/localFiles';
 import { localPersistenceService } from './persistence';
 import {
   migrateToVirtualRoot,
@@ -28,7 +29,7 @@ const localPlugin: LibrarySource = {
   icon: '📁',
 
   isAvailable(): boolean {
-    return typeof window !== 'undefined' && 'showDirectoryPicker' in window;
+    return localDirs().supported;
   },
 
   isDisconnected(): boolean {
@@ -45,8 +46,8 @@ const localPlugin: LibrarySource = {
   },
 
   async load(context: PluginContext, _options?: LoadOptions): Promise<PluginSnapshot> {
-    const handles = await fileSystemService.getHandles();
-    if (handles.length === 0) {
+    const dirs = await fileSystemService.getDirs();
+    if (dirs.length === 0) {
       return { folders: [], tracks: [] };
     }
 
@@ -64,8 +65,8 @@ const localPlugin: LibrarySource = {
           folderMap,
           legacyRootId,
           legacyRootName:
-            persisted?.folders.find((folder) => folder.id === legacyRootId)?.name ?? handles[0]?.name,
-          handleNames: handles.map((handle) => handle.name),
+            persisted?.folders.find((folder) => folder.id === legacyRootId)?.name ?? dirs[0]?.name,
+          handleNames: dirs.map((dir) => dir.name),
           virtualRootName: ROOT_FOLDER_NAME,
         });
         folderMap = migration.folderMap;
@@ -93,20 +94,20 @@ const localPlugin: LibrarySource = {
     ];
     const allTracks: PluginSnapshot['tracks'] = [];
 
-    for (const handle of handles) {
-      const granted = await fileSystemService.verifyPermission(handle, 'read');
+    for (const dir of dirs) {
+      const granted = await fileSystemService.verifyPermission(dir);
       if (!granted) continue;
 
-      // urlPath корня-хендла — его имя: пути разных хендлов не пересекаются
-      // в folderMap и не перезаписывают друг друга.
-      const rootPath = handle.name;
-      // Безымянный хендл (OPFS root в тестах/Firefox-фолбэке) совпадает путём ''
-      // с виртуальным корнем: не создаём дубль, раскрываем содержимое в него.
+      // urlPath корня - его имя: пути разных корней не пересекаются в folderMap
+      // и не перезаписывают друг друга.
+      const rootPath = dir.name;
+      // Безымянный корень совпадает путём '' с виртуальным корнем: не создаём
+      // дубль, раскрываем содержимое в него.
       const anonymous = rootPath === '';
       const handleRootId = (newFolderMap[rootPath] as FolderId | undefined) ?? newFolderId();
 
       const { snapshot, newFolderMap: updatedMap } = await fileSystemService.collectLibrary(
-        handle,
+        dir,
         handleRootId,
         newFolderMap,
         undefined,
@@ -197,7 +198,7 @@ const localPlugin: LibrarySource = {
             pluginId: PLUGIN_ID,
             priority: 10,
             kind: 'local',
-            handle: firstSource.handle,
+            ref: firstSource.ref,
             folderId: firstSource.folderId,
           },
         };
@@ -210,7 +211,7 @@ const localPlugin: LibrarySource = {
   },
 
   buildStreamUrl(_source): string {
-    throw new Error('[local-plugin] buildStreamUrl is not supported (use handle.getFile())');
+    throw new Error('[local-plugin] buildStreamUrl is not supported (read file via localFiles())');
   },
 
   canDownload: false,
@@ -219,7 +220,7 @@ const localPlugin: LibrarySource = {
     localStorage.removeItem(CONNECTED_KEY);
     context.writer.removeBySource(PLUGIN_ID);
     await localPersistenceService.clear();
-    await fileSystemService.clearHandles();
+    await fileSystemService.clearSavedDirs();
     await context.storage.clear();
   },
 };

@@ -86,6 +86,14 @@
       Реализовано в 0.22.3: `truncate` → `line-clamp-2 break-words` в
       `MetadataCandidatesModal`, `StreamMatchList`, `DownloadTrackList`.
 
+- [x] [CUEI-0054] APK-каркас (M1-M2): контракты локальных файлов, PlaybackEngine, сборка и публикация APK
+      Реализовано в 0.23.0: `LocalFileRef` / `LocalDirRef` и адаптеры FSA/SAF
+      (`src/services/localFiles`), контракт `PlaybackEngine` с `HtmlAudioEngine`,
+      каркас Capacitor (`android/`, `androidScheme: 'https'`, origin WebView `https://localhost`),
+      вход в APK по диплинку через Bearer и `X-Self-Token`, `yarn apk:prod`
+      (сборка, подпись, публикация в `public/assets/android`) и ссылка
+      «Скачать APK» в `Настройки → О приложении` (`docs/native.md`).
+
 ## cancelled
 
 - [-] [CUEI-0001] Прогресс и статус пересканирования папок в диске (UX). Претензия только к визуальному оформлению: неясно, какая папка пересканируется и каков прогресс.
@@ -110,6 +118,9 @@
 ### bugs
 
 ### normal priority
+
+- [ ] [CUEI-0052] Локальный плагин: при отключении не меняется состав actions кнопок на PluginCard
+- [ ] [CUEI-0053] PWA, Android, Локальный плагин: пи заходе в приложение каждый раз перезапрашивает доступ к выбранной папке скачивания
 
 #### Логии
 

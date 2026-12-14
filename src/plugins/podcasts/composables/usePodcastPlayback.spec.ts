@@ -84,7 +84,7 @@ function localSource(): TrackSource {
     pluginId: PLUGIN_ID,
     priority: 10,
     kind: 'local',
-    handle: {} as FileSystemFileHandle,
+    ref: { name: '', token: {} },
     folderId: asFolderId('00000000-0000-4000-8000-000000000000'),
   };
 }

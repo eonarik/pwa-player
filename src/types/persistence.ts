@@ -4,7 +4,7 @@ import type { Track } from './track';
 
 /**
  * Для персистентности сохраняем Track как есть.
- * FileSystemFileHandle в sources[].handle — idb-keyval умеет.
+ * Токен в sources[].ref переживает structuredClone — idb-keyval умеет.
  */
 export type PersistedTrack = Track;
 

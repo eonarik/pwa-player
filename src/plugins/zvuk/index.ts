@@ -7,6 +7,7 @@ import { newTrackSourceId } from '@/types/ids';
 import { useLibraryStore, createLibraryWriter } from '@/stores/library';
 import { pluginIdFromSource } from '@/plugins/registry';
 import { zvukService } from './ZvukService';
+import { apiUrl } from '@/services/api/baseUrl';
 import { logger } from '@/utils/logger';
 
 const ZVUK_PLUGIN_ID = 'zvuk';
@@ -56,7 +57,7 @@ const zvukPlugin: LibrarySource = {
     if (candidate.pluginId !== ZVUK_PLUGIN_ID) return null;
 
     try {
-      const url = `/api/zvuk/stream?id=${encodeURIComponent(candidate.trackId)}`;
+      const url = apiUrl(`/api/zvuk/stream?id=${encodeURIComponent(candidate.trackId)}`);
       const res = await fetch(url);
       if (!res.ok) return null;
       return await res.blob();
@@ -72,7 +73,7 @@ const zvukPlugin: LibrarySource = {
 
   async checkSession(): Promise<'ok' | 'expired' | 'unavailable'> {
     try {
-      const res = await fetch('/api/zvuk/health', {
+      const res = await fetch(apiUrl('/api/zvuk/health'), {
         method: 'GET',
         signal: AbortSignal.timeout(5000),
       });
@@ -90,7 +91,7 @@ const zvukPlugin: LibrarySource = {
       if (artist) params.set('artist', artist);
       params.set('title', title);
 
-      const res = await fetch(`/api/zvuk/metadata?${params.toString()}`);
+      const res = await fetch(apiUrl(`/api/zvuk/metadata?${params.toString()}`));
 
       if (res.status === 429) {
         throw new Error('ZVUK_RATE_LIMIT');

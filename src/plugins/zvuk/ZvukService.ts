@@ -1,5 +1,7 @@
 // src/plugins/zvuk/ZvukService.ts
 
+import { apiUrl } from '@/services/api/baseUrl';
+
 export interface ZvukArtist {
   id: string;
   title: string;
@@ -47,7 +49,7 @@ export class ZvukService {
       q: query,
       types: types.join(','),
     });
-    const res = await fetch(`/api/zvuk/search?${params.toString()}`);
+    const res = await fetch(apiUrl(`/api/zvuk/search?${params.toString()}`));
 
     if (!res.ok) {
       throw new Error(`Search failed: ${res.status}`);
@@ -56,6 +58,7 @@ export class ZvukService {
     return res.json() as Promise<ZvukSearchResults>;
   }
 
+  /** Относительный путь: оседает в библиотеке как есть, базовый адрес подставит resolveUrl. */
   getStreamUrl(trackId: string): string {
     return `/api/zvuk/stream?id=${trackId}`;
   }

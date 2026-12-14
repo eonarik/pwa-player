@@ -2,12 +2,14 @@
 
 import { compareStrings } from '@/utils/sort';
 import { apiClient, type AuthProvider } from '@/services/api/ApiClient';
+import { apiUrl } from '@/services/api/baseUrl';
 import { AuthError } from '@/services/api/errors';
 import { UploadConflictError } from '@/shared/upload';
 import type { YandexResourcesResponse, YandexResourceItem } from './types';
 import { logger } from '@/utils/logger';
+import { isNativePlatform } from '@/services/platform';
+import { loadOAuthToken } from '@/services/auth/oauthTokenStore';
 
-const PROXY_URL = '';
 const REQUEST_TIMEOUT_MS = 10_000;
 const DISCONNECTED_KEY = 'yandex-disconnected';
 const CONNECTED_KEY = 'yandex-connected';
@@ -54,8 +56,19 @@ export class YandexDiskService implements AuthProvider {
     return false;
   }
 
+  /**
+   * В APK вход прошёл во внешнем браузере и вернулся диплинком с кодом:
+   * cookie-сессия осталась там же, поэтому токен уходит заголовком.
+   * В браузере и PWA заголовков нет - работает cookie-сессия.
+   *
+   * Просроченный токен стор отдаёт как null, поэтому он не уходит в запросе:
+   * сервер ответит 401 и пользователь увидит приглашение войти заново.
+   */
   getAuthHeaders(): Record<string, string> {
-    return {};
+    if (!isNativePlatform()) return {};
+
+    const token = loadOAuthToken(this.id);
+    return token ? { Authorization: `Bearer ${token.accessToken}` } : {};
   }
 
   // --- IYandexService --------------------------------------------------
@@ -82,7 +95,7 @@ export class YandexDiskService implements AuthProvider {
 
   async ping(): Promise<boolean> {
     try {
-      const res = await fetch(`${PROXY_URL}/api/health`, {
+      const res = await fetch(apiUrl('/api/health'), {
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
       return res.ok;
@@ -96,7 +109,7 @@ export class YandexDiskService implements AuthProvider {
     const query = `path=${encodeURIComponent(normalized)}`;
 
     try {
-      const response = await apiClient.fetch(`${PROXY_URL}/api/disk/resources?${query}`, {
+      const response = await apiClient.fetch(apiUrl(`/api/disk/resources?${query}`), {
         auth: this.id,
         method: 'GET',
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
@@ -130,14 +143,14 @@ export class YandexDiskService implements AuthProvider {
 
   buildDownloadUrl(path: string): string {
     const query = `path=${encodeURIComponent(path)}`;
-    return `${PROXY_URL}/api/disk/download?${query}`;
+    return `/api/disk/download?${query}`;
   }
 
   async readTextFile(remotePath: string): Promise<TextFileResponse | null> {
     const query = `path=${encodeURIComponent(remotePath)}`;
 
     try {
-      const res = await apiClient.fetch(`${PROXY_URL}/api/disk/text?${query}`, {
+      const res = await apiClient.fetch(`/api/disk/text?${query}`, {
         auth: this.id,
         method: 'GET',
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
@@ -156,7 +169,7 @@ export class YandexDiskService implements AuthProvider {
   async writeTextFile(remotePath: string, content: string): Promise<WriteTextFileResponse> {
     const query = `path=${encodeURIComponent(remotePath)}`;
 
-    const res = await apiClient.fetch(`${PROXY_URL}/api/disk/text?${query}`, {
+    const res = await apiClient.fetch(`/api/disk/text?${query}`, {
       auth: this.id,
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
@@ -182,7 +195,7 @@ export class YandexDiskService implements AuthProvider {
    * Возвращает { ok, path } (полный путь на Диске).
    */
   async createFolder(parentPath: string, name: string): Promise<{ ok: true; path: string }> {
-    const res = await apiClient.fetch(`${PROXY_URL}/api/disk/folder`, {
+    const res = await apiClient.fetch(`/api/disk/folder`, {
       auth: this.id,
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -205,7 +218,7 @@ export class YandexDiskService implements AuthProvider {
   async removeResource(path: string): Promise<{ ok: true }> {
     const params = new URLSearchParams({ path });
 
-    const res = await apiClient.fetch(`${PROXY_URL}/api/disk/resource?${params.toString()}`, {
+    const res = await apiClient.fetch(`/api/disk/resource?${params.toString()}`, {
       auth: this.id,
       method: 'DELETE',
     });
@@ -224,7 +237,7 @@ export class YandexDiskService implements AuthProvider {
    * 404 — не найден, 409 — цель уже существует, 403 — доступ запрещён.
    */
   async moveResource(fromPath: string, toPath: string): Promise<{ ok: true }> {
-    const res = await apiClient.fetch(`${PROXY_URL}/api/disk/move`, {
+    const res = await apiClient.fetch(`/api/disk/move`, {
       auth: this.id,
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -253,7 +266,7 @@ export class YandexDiskService implements AuthProvider {
     const params = new URLSearchParams({ path: parentPath || '/', name: fileName });
     if (options?.overwrite) params.set('overwrite', '1');
 
-    const res = await apiClient.fetch(`${PROXY_URL}/api/disk/upload?${params.toString()}`, {
+    const res = await apiClient.fetch(`/api/disk/upload?${params.toString()}`, {
       auth: this.id,
       method: 'PUT',
       headers: { 'Content-Type': blob.type || 'audio/mpeg' },
@@ -276,7 +289,7 @@ export class YandexDiskService implements AuthProvider {
 
   async checkSession(): Promise<'ok' | 'expired' | 'unavailable'> {
     try {
-      const res = await apiClient.fetch(`${PROXY_URL}/api/auth/me`, {
+      const res = await apiClient.fetch(`/api/auth/me`, {
         auth: this.id,
         method: 'GET',
         signal: AbortSignal.timeout(5000),

@@ -1,6 +1,6 @@
 {
   "name": "cuei-player",
-  "version": "0.22.3",
+  "version": "0.23.0",
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -11,6 +11,13 @@
     "test:unit": "vitest",
     "test:e2e": "npx playwright test --reporter=line",
     "build-only": "vite build",
+    "cap:sync:dev": "vite build --mode android.dev && cap sync android",
+    "cap:sync:prod": "vite build --mode android.prod && cap sync android",
+    "cap:apk:dev": "CAP_MODE=android.dev yarn cap:sync:dev && ./android/gradlew -p android assembleDebug",
+    "cap:apk:prod": "CAP_MODE=android.prod yarn cap:sync:prod && ./android/gradlew -p android assembleRelease",
+    "apk:prod": "yarn cap:apk:prod && yarn apk:publish",
+    "apk:publish": "node scripts/publishApk.mjs",
+    "apk:dev:install": "adb install ./android/app/build/outputs/apk/debug/app-debug.apk",
     "type-check": "vue-tsc --build",
     "lint": "run-s \"lint:*\"",
     "lint:oxlint": "oxlint . --fix",
@@ -24,7 +31,9 @@
     "docs:manifest": "npx tsx scripts/generate-docs-manifest.ts"
   },
   "dependencies": {
-    "@module-federation/enhanced": "^2.9.2",
+    "@capacitor/android": "^8.7.1",
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/core": "^8.7.1",
     "@tailwindcss/vite": "^4.3.3",
     "@tanstack/vue-virtual": "^3.13.50",
     "@vueuse/core": "^15.0.0",
@@ -41,7 +50,7 @@
     "vue-router": "^5.3.1"
   },
   "devDependencies": {
-    "@module-federation/vite": "^1.23.5",
+    "@capacitor/cli": "^8.7.1",
     "@playwright/test": "^1.64.1",
     "@storybook/vue3-vite": "^10.6.3",
     "@tsconfig/node24": "^24.0.5",

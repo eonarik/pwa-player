@@ -2,6 +2,7 @@
 
 import type { AlbumId, FolderId, TrackId, TrackSourceId } from './ids';
 import type { RawMetadata, MetadataCandidate } from './metadata';
+import type { LocalFileRef } from './localRef';
 
 export type TrackSourceKind = 'local' | 'cloud' | 'streaming';
 
@@ -15,7 +16,11 @@ interface TrackSourceBase {
 
 export interface LocalTrackSource extends TrackSourceBase {
   kind: 'local';
-  handle: FileSystemFileHandle;
+  /**
+   * Ссылка на локальный файл. Тело принадлежит адаптеру локального хранилища
+   * (см. `src/services/localFiles`): ядро передаёт её как непрозрачный токен.
+   */
+  ref: LocalFileRef;
   /**
    * Папка-источник (облако, из которого скачан файл). Отсутствует у офлайн-копий
    * стриминговых треков: файл лежит в downloadSpace, но папки облака у него нет.

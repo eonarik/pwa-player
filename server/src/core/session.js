@@ -9,6 +9,11 @@ const FileStore = fileStoreFactory(session);
 // Важно: она должна сохраняться между деплоями (не удаляться в deploy.yml).
 const SESSION_STORE_PATH = process.env.SESSION_STORE_PATH || './.sessions';
 
+// APK ходит на сервер с другого origin, поэтому cookie должна быть cross-site.
+// Браузеры требуют при этом Secure, а Secure работает только поверх HTTPS.
+const CROSS_SITE_COOKIES = process.env.CROSS_SITE_COOKIES === 'true';
+const SECURE_COOKIE = CROSS_SITE_COOKIES || process.env.NODE_ENV === 'production';
+
 export const sessionMiddleware = session({
   secret: process.env.SESSION_SECRET,
   resave: false,
@@ -17,8 +22,8 @@ export const sessionMiddleware = session({
   saveUninitialized: false,
   cookie: {
     httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
+    secure: SECURE_COOKIE,
+    sameSite: CROSS_SITE_COOKIES ? 'none' : 'lax',
     maxAge: 30 * 24 * 60 * 60 * 1000, // 30 дней
   },
   store: new FileStore({

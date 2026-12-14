@@ -5,6 +5,7 @@ import type { RouteRecordRaw } from 'vue-router';
 import type { PluginSettingsSchema } from './settingsTypes';
 import type { Track, TrackSource } from '@/types/track';
 import type { FolderRef } from '@/types/folder';
+import type { LocalDirRef, LocalFileRef } from '@/types/localRef';
 import type { PluginSnapshot, PluginFolderPayload, PluginTrackPayload } from '@/types/plugin';
 import type { FolderId, TrackId, AlbumId } from '@/types/ids';
 import type { LibraryWriter } from '@/services/library/LibraryWriter';
@@ -142,7 +143,7 @@ export interface ScanFolderOptions {
 }
 
 export interface DownloadTrackOptions {
-  targetDir: FileSystemDirectoryHandle;
+  targetDir: LocalDirRef;
   onProgress?: (written: number, total: number) => void;
   signal?: AbortSignal;
 }
@@ -150,7 +151,7 @@ export interface DownloadTrackOptions {
 export interface DownloadedTrackInfo {
   relativePath: string;
   size: number;
-  handle: FileSystemFileHandle;
+  ref: LocalFileRef;
 }
 
 export interface ScanResult {
@@ -236,10 +237,10 @@ export interface LibrarySource {
     context: PluginContext,
     track: Track,
     source: TrackSource,
-    targetDir: FileSystemDirectoryHandle,
+    targetDir: LocalDirRef,
   ): Promise<void>;
 
-  scanDownloadDir?(context: PluginContext, targetDir: FileSystemDirectoryHandle): Promise<ScanResult>;
+  scanDownloadDir?(context: PluginContext, targetDir: LocalDirRef): Promise<ScanResult>;
 
   createLocalTrack?(context: PluginContext, relativePath: string, filename: string): Promise<Track | null>;
 
@@ -301,7 +302,7 @@ export interface PluginContext {
   showModal<T>(options: ModalOptions): Promise<T>;
   showToast(message: string, type?: 'info' | 'success' | 'error'): void;
   readonly storage: PluginStorage;
-  getDownloadDir(): Promise<FileSystemDirectoryHandle | null>;
+  getDownloadDir(): Promise<LocalDirRef | null>;
 }
 
 export interface PluginStorage {

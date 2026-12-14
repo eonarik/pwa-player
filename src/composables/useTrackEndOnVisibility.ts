@@ -15,8 +15,9 @@ export function useTrackEndOnVisibility() {
     if (document.visibilityState !== 'visible') return;
     if (!player.isPlaying) return;
 
-    const audio = audioService.element;
-    const ended = audio.ended || (audio.duration > 0 && audio.currentTime >= audio.duration - 0.5);
+    const duration = audioService.duration;
+    const ended =
+      audioService.ended || (duration > 0 && audioService.currentTime >= duration - 0.5);
     if (ended) player.handleTrackEnd();
   }
 

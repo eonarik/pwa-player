@@ -3,12 +3,20 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { pwaService } from '@/services/pwa/PwaService';
+import { isNativePlatform } from '@/services/platform';
 import { toastService } from '@/services/ui/ToastService';
+import { APK_DOWNLOAD_PATH, useApkDownload } from '@/composables/useApkDownload';
 import Button from '@/components/atoms/Button.vue';
 
 const appVersion = __APP_VERSION__;
 const buildHash = __BUILD_HASH__;
 const shortHash = buildHash.slice(0, 7);
+
+// В APK обновлением занимается стор, кнопка проверки service worker бессмысленна.
+const isNative = isNativePlatform();
+
+// Ссылка на APK нужна только в браузере: внутри APK скачивать нечего.
+const { available: apkAvailable } = useApkDownload();
 
 const isChecking = ref(false);
 
@@ -45,10 +53,22 @@ async function checkForUpdates(): Promise<void> {
       </div>
     </section>
 
-    <section>
+    <section v-if="!isNative">
       <Button variant="secondary" class="w-full" :disabled="isChecking" @click="checkForUpdates">
         {{ isChecking ? 'Проверка…' : 'Проверить обновления' }}
       </Button>
+    </section>
+
+    <section v-if="!isNative && apkAvailable">
+      <div class="flex flex-col gap-2 bg-card-bg px-4 py-3">
+        <div class="flex items-center justify-between gap-4">
+          <span class="text-sm text-fg">Приложение для Android</span>
+          <span class="text-xs text-fg-muted">APK</span>
+        </div>
+        <Button :href="APK_DOWNLOAD_PATH" variant="secondary" class="w-full" download data-testid="apk-download-link">
+          Скачать APK
+        </Button>
+      </div>
     </section>
   </div>
 </template>

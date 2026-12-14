@@ -5,6 +5,7 @@ import type { CloudTrackSource, LocalTrackSource, Track, TrackSource } from '@/t
 import type { TrackId } from '@/types/ids';
 import type { ScanResult } from '@/plugins/types';
 import type { PluginContext } from '@/plugins/types';
+import type { LocalDirRef } from '@/types/localRef';
 import { newFolderId, newTrackId, newTrackSourceId } from '@/types/ids';
 import { removeDownloaded, scanDownloads } from './manage';
 
@@ -12,12 +13,12 @@ const h = vi.hoisted(() => ({
   loadPlugin: vi.fn(async (_id: string): Promise<unknown> => ({})),
   createPluginContext: vi.fn((_id: string) => ({}) as unknown as PluginContext),
   updateTrackSources: vi.fn((_id: TrackId, _sources: TrackSource[]) => undefined),
-  getPluginDir: vi.fn(async (_id: string) => ({ name: 'downloads' }) as unknown as FileSystemDirectoryHandle),
-  removeDownloaded: vi.fn(
-    async (_c: PluginContext, _t: Track, _s: TrackSource, _d: FileSystemDirectoryHandle) => undefined,
+  getPluginDir: vi.fn(
+    async (_id: string): Promise<LocalDirRef> => ({ name: 'downloads', token: {}, writable: true }),
   ),
+  removeDownloaded: vi.fn(async (_c: PluginContext, _t: Track, _s: TrackSource, _d: LocalDirRef) => undefined),
   scanDownloadDir: vi.fn(
-    async (_c: PluginContext, _d: FileSystemDirectoryHandle) => undefined as unknown as ScanResult,
+    async (_c: PluginContext, _d: LocalDirRef) => undefined as unknown as ScanResult,
   ),
   saveCache: vi.fn(async (_c: PluginContext) => undefined),
 }));
@@ -33,7 +34,7 @@ vi.mock('@/stores/library', () => ({
 vi.mock('./DownloadSpaceService', () => ({ downloadSpaceService: { getPluginDir: h.getPluginDir } }));
 
 const PLUGIN_ID = 'yandex-disk';
-const DIR = { name: 'downloads' } as unknown as FileSystemDirectoryHandle;
+const DIR: LocalDirRef = { name: 'downloads', token: {}, writable: true };
 const CONTEXT = { id: 'ctx' } as unknown as PluginContext;
 
 function localSource(): LocalTrackSource {
@@ -42,7 +43,7 @@ function localSource(): LocalTrackSource {
     pluginId: `${PLUGIN_ID}:folder-1`,
     priority: 10,
     kind: 'local',
-    handle: { name: 'track.mp3' } as unknown as FileSystemFileHandle,
+    ref: { name: 'track.mp3', token: {} },
     folderId: newFolderId(),
   };
 }

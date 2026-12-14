@@ -2,21 +2,19 @@
 
 import type { CloudTrackSource, Track, TrackSource } from '@/types/track';
 import type { DownloadedTrackInfo } from '@/plugins/types';
+import type { LocalFileRef } from '@/types/localRef';
 import type { ParsedId3 } from '@/services/metadata/types';
 import { newFolderId, newTrackId, newTrackSourceId } from '@/types/ids';
 
 export const PLUGIN_ID = 'yandex-disk';
 
-/** Стаб handle: getFile нужен, чтобы путь разбора тегов доходил до parse. */
-export function handle(): FileSystemFileHandle {
-  return {
-    name: 'track.mp3',
-    getFile: async () => ({ name: 'track.mp3' }) as unknown as File,
-  } as unknown as FileSystemFileHandle;
+/** Стаб ссылки на файл: read() нужен, чтобы путь разбора тегов доходил до parse. */
+export function fileRef(): LocalFileRef {
+  return { name: 'track.mp3', token: {} };
 }
 
 export function info(): DownloadedTrackInfo {
-  return { relativePath: 'music/track.mp3', size: 1024, handle: handle() };
+  return { relativePath: 'music/track.mp3', size: 1024, ref: fileRef() };
 }
 
 export function cloudSource(): CloudTrackSource {
@@ -36,7 +34,7 @@ export function localSource(): TrackSource {
     pluginId: PLUGIN_ID,
     priority: 10,
     kind: 'local',
-    handle: handle(),
+    ref: fileRef(),
     folderId: newFolderId(),
   };
 }

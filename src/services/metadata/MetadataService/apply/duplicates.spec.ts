@@ -14,7 +14,7 @@ function makeSource(folderId: FolderId, name = 'track.mp3'): LocalTrackSource {
     pluginId: 'local',
     priority: 10,
     kind: 'local',
-    handle: { name } as FileSystemFileHandle,
+    ref: { name, token: {} },
     folderId,
   };
 }

@@ -33,7 +33,7 @@ function trackWithSource(pluginId: string | null): Track {
             pluginId,
             priority: 10,
             kind: 'local',
-            handle: {} as FileSystemFileHandle,
+            ref: { name: '', token: {} },
             folderId: asFolderId('folder-1'),
           },
         ]

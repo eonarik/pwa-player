@@ -28,6 +28,9 @@ export default defineConfigWithVueTs(
     'vitest.setup.ts', // Сетап Vitest
     'playwright.config.ts', // Конфиг Playwright
     'eslint.config.ts', // Сам конфиг ESLint
+    'env.d.ts', // Амбиентные объявления Vite (не код приложения)
+    'capacitor.config.ts', // Конфиг Capacitor (не код приложения)
+    'android/**', // Нативный проект Android (генерируется `cap add android`)
     'server/**', // Сервер (Node.js)
     'scripts/**', // Dev-скрипты (ts-node, не часть приложения)
   ]),

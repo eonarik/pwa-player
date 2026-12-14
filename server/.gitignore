@@ -6,3 +6,6 @@ dist/
 # Папка с сессиями
 .sessions/
 .telemetry/
+
+# Локальные сертификаты dev-сервера
+certs/

@@ -2,6 +2,8 @@
 
 import { get, set, del } from 'idb-keyval';
 import { ref } from 'vue';
+import { localDirs } from '@/services/localFiles';
+import type { LocalDirRef } from '@/types/localRef';
 import { queryPermission, requestPermission, type PermissionState } from './PermissionService';
 import { eventBus } from '@/services/events/bus';
 import { logger } from '@/utils/logger';
@@ -13,14 +15,14 @@ const PLUGIN_SUBDIR_PREFIX = 'cuei-';
 class DownloadSpaceService {
   private static instance: DownloadSpaceService | null = null;
 
-  private spaceHandle: FileSystemDirectoryHandle | null = null;
+  private spaceRef: LocalDirRef | null = null;
 
   readonly hasSpace = ref(false);
   readonly spaceName = ref<string | null>(null);
 
   /**
    * Требуется ли восстановление прав на папку.
-   * true — если handle есть, но queryPermission !== 'granted'.
+   * true — если ссылка есть, но доступ не 'granted'.
    */
   readonly needsPermission = ref(false);
 
@@ -35,13 +37,21 @@ class DownloadSpaceService {
 
   async load(): Promise<void> {
     try {
-      const saved = await get<FileSystemDirectoryHandle>(SPACE_KEY);
-      if (saved) {
-        this.spaceHandle = saved;
-        this.hasSpace.value = true;
-        this.spaceName.value = saved.name;
-        await this.refreshPermissionState();
+      const saved = await get<LocalDirRef>(SPACE_KEY);
+      if (!saved) return;
+
+      // Ссылка могла остаться от другого адаптера (браузер с FSA -> APK с SAF):
+      // чужую не принимаем, иначе каждое обращение к папке падает на токене.
+      if (!localDirs().canHandleDir(saved)) {
+        logger.warn('[download-space] dropping dir ref from another adapter');
+        await this.clear();
+        return;
       }
+
+      this.spaceRef = saved;
+      this.hasSpace.value = true;
+      this.spaceName.value = saved.name;
+      await this.refreshPermissionState();
     } catch (err) {
       logger.error('[download-space] failed to load', err);
     }
@@ -49,20 +59,22 @@ class DownloadSpaceService {
 
   // --- Выбор папки ---------------------------------------------------
 
-  async pickSpace(): Promise<FileSystemDirectoryHandle | null> {
+  async pickSpace(): Promise<LocalDirRef | null> {
     try {
-      const handle = await window.showDirectoryPicker({ mode: 'readwrite' });
-      this.spaceHandle = handle;
+      const dir = await localDirs().pick('readwrite');
+      if (!dir) return null;
+
+      this.spaceRef = dir;
       this.hasSpace.value = true;
-      this.spaceName.value = handle.name;
+      this.spaceName.value = dir.name;
       this.needsPermission.value = false;
-      await set(SPACE_KEY, handle);
+      await set(SPACE_KEY, dir);
 
       // SyncService сам подписывается на это событие — так DownloadSpaceService
       // не знает о существовании SyncService и цикл разрывается.
       eventBus.emit('download:space-selected', undefined);
 
-      return handle;
+      return dir;
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') {
         return null;
@@ -73,31 +85,26 @@ class DownloadSpaceService {
 
   // --- Доступ --------------------------------------------------------
 
-  getSpace(): FileSystemDirectoryHandle | null {
-    return this.spaceHandle;
+  getSpace(): LocalDirRef | null {
+    return this.spaceRef;
   }
 
-  async getPluginDir(pluginId: string): Promise<FileSystemDirectoryHandle> {
-    if (!this.spaceHandle) {
+  async getPluginDir(pluginId: string): Promise<LocalDirRef> {
+    if (!this.spaceRef) {
       throw new Error('[download-space] space not selected');
     }
     const subdirName = `${PLUGIN_SUBDIR_PREFIX}${pluginId}`;
-    return this.spaceHandle.getDirectoryHandle(subdirName, { create: true });
+    return localDirs().ensureDir(this.spaceRef, subdirName);
   }
 
   /**
    * Возвращает папку плагина, только если она уже существует.
    * Не создаёт пустую папку — используется для проверки «есть ли файлы».
    */
-  async getPluginDirIfExists(pluginId: string): Promise<FileSystemDirectoryHandle | null> {
-    if (!this.spaceHandle) return null;
+  async getPluginDirIfExists(pluginId: string): Promise<LocalDirRef | null> {
+    if (!this.spaceRef) return null;
     const subdirName = `${PLUGIN_SUBDIR_PREFIX}${pluginId}`;
-    try {
-      return await this.spaceHandle.getDirectoryHandle(subdirName);
-    } catch (err) {
-      if (err instanceof DOMException && err.name === 'NotFoundError') return null;
-      throw err;
-    }
+    return localDirs().getDir(this.spaceRef, subdirName);
   }
 
   // --- Права ---------------------------------------------------------
@@ -107,11 +114,11 @@ class DownloadSpaceService {
    * Не запрашивает — только читает состояние.
    */
   async refreshPermissionState(): Promise<void> {
-    if (!this.spaceHandle) {
+    if (!this.spaceRef) {
       this.needsPermission.value = false;
       return;
     }
-    const state = await queryPermission(this.spaceHandle, 'readwrite');
+    const state = await queryPermission(this.spaceRef);
     this.needsPermission.value = state !== 'granted';
   }
 
@@ -120,12 +127,12 @@ class DownloadSpaceService {
    * ВАЖНО: должен вызываться внутри user gesture (клик).
    *
    * Если granted — обновляет состояние и возвращает 'granted'.
-   * Если denied — не сбрасывает handle, но возвращает 'denied'.
+   * Если denied — не сбрасывает ссылку, но возвращает 'denied'.
    */
   async requestAccess(): Promise<PermissionState> {
-    if (!this.spaceHandle) return 'denied';
+    if (!this.spaceRef) return 'denied';
 
-    const state = await requestPermission(this.spaceHandle, 'readwrite');
+    const state = await requestPermission(this.spaceRef);
     this.needsPermission.value = state !== 'granted';
     return state;
   }
@@ -133,7 +140,7 @@ class DownloadSpaceService {
   // --- Очистка -------------------------------------------------------
 
   async clear(): Promise<void> {
-    this.spaceHandle = null;
+    this.spaceRef = null;
     this.hasSpace.value = false;
     this.spaceName.value = null;
     this.needsPermission.value = false;

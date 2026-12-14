@@ -5,6 +5,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import express from 'express';
 import http from 'node:http';
+import { clearSelfSessions } from '../sessions.js';
 import {
   yandexCreateFolder,
   yandexDeleteResource,
@@ -149,6 +150,64 @@ describe('yandex-self: /auth/logout', () => {
     const res = await makeRequest(buildApp(), 'POST', '/api/yandex-self/logout', { session: SESSION });
     expect(res.status).toBe(200);
     expect(res.data).toEqual({ ok: true });
+  });
+});
+
+describe('yandex-self: self-токен для APK', () => {
+  beforeEach(() => {
+    clearSelfSessions();
+    vi.clearAllMocks();
+  });
+
+  async function loginToken() {
+    const res = await makeRequest(buildApp(), 'POST', '/api/yandex-self/auth', {
+      body: { ctx: 'common', password: '' },
+    });
+    expect(res.status).toBe(200);
+    expect(typeof res.data.token).toBe('string');
+    return /** @type {string} */ (res.data.token);
+  }
+
+  it('/auth выдаёт токен вместе с результатом входа', async () => {
+    const token = await loginToken();
+    expect(token.length).toBeGreaterThan(10);
+  });
+
+  it('/auth/check принимает токен заголовком', async () => {
+    const token = await loginToken();
+    const res = await makeRequest(buildApp(), 'GET', '/api/yandex-self/auth/check', {
+      headers: { 'X-Self-Token': token },
+    });
+    expect(res.status).toBe(200);
+  });
+
+  it('/auth/check отклоняет неизвестный токен', async () => {
+    const res = await makeRequest(buildApp(), 'GET', '/api/yandex-self/auth/check', {
+      headers: { 'X-Self-Token': 'unknown' },
+    });
+    expect(res.status).toBe(401);
+  });
+
+  it('requireAuth пропускает запрос с токеном', async () => {
+    const token = await loginToken();
+    const res = await makeRequest(buildApp(), 'POST', '/api/yandex-self/folder', {
+      body: { path: '/', name: 'logii.2024' },
+      headers: { 'X-Self-Token': token },
+    });
+    expect(res.status).toBe(200);
+    expect(yandexCreateFolder).toHaveBeenCalledOnce();
+  });
+
+  it('/logout забывает токен', async () => {
+    const token = await loginToken();
+    await makeRequest(buildApp(), 'POST', '/api/yandex-self/logout', {
+      headers: { 'X-Self-Token': token },
+    });
+
+    const res = await makeRequest(buildApp(), 'GET', '/api/yandex-self/auth/check', {
+      headers: { 'X-Self-Token': token },
+    });
+    expect(res.status).toBe(401);
   });
 });
 

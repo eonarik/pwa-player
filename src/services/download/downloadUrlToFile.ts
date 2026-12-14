@@ -1,9 +1,11 @@
 // src/services/download/downloadUrlToFile.ts
 
+import { localDirs } from '@/services/localFiles';
+import type { LocalDirRef, LocalFileRef } from '@/types/localRef';
 import { DownloadError } from './types';
 
 export interface DownloadUrlOptions {
-  targetDir: FileSystemDirectoryHandle;
+  targetDir: LocalDirRef;
   relativePath: string;
   onProgress?: (written: number, total: number) => void;
   signal?: AbortSignal;
@@ -13,8 +15,8 @@ export interface DownloadUrlOptions {
 
 export interface DownloadUrlResult {
   size: number;
-  /** Хэндл скачанного файла. */
-  handle: FileSystemFileHandle;
+  /** Ссылка на скачанный файл. */
+  ref: LocalFileRef;
 }
 
 export async function downloadUrlToFile(url: string, options: DownloadUrlOptions): Promise<DownloadUrlResult> {
@@ -33,19 +35,7 @@ export async function downloadUrlToFile(url: string, options: DownloadUrlOptions
 
   const totalFromHeader = Number(response.headers.get('Content-Length')) || 0;
 
-  const segments = relativePath.split('/').filter(Boolean);
-  const fileName = segments.pop();
-  if (!fileName) {
-    throw new Error(`Invalid relativePath: "${relativePath}"`);
-  }
-
-  let dir: FileSystemDirectoryHandle = targetDir;
-  for (const seg of segments) {
-    dir = await dir.getDirectoryHandle(seg, { create: true });
-  }
-
-  const fileHandle = await dir.getFileHandle(fileName, { create: true });
-  const writable = await fileHandle.createWritable();
+  const writer = await localDirs().createWriter(targetDir, relativePath);
 
   let written = 0;
   try {
@@ -53,19 +43,14 @@ export async function downloadUrlToFile(url: string, options: DownloadUrlOptions
     while (true) {
       const { done, value } = await reader.read();
       if (done) break;
-      await writable.write(value);
+      await writer.write(value);
       written += value.byteLength;
       onProgress?.(written, totalFromHeader);
     }
-    await writable.close();
-    return { size: written, handle: fileHandle };
+    const ref = await writer.close();
+    return { size: written, ref };
   } catch (err) {
-    await writable.abort().catch(() => {});
-    try {
-      await dir.removeEntry(fileName);
-    } catch {
-      // ignore
-    }
+    await writer.abort();
     throw err;
   }
 }

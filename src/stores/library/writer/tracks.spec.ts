@@ -29,7 +29,7 @@ function localSource(folderId: FolderId): TrackSource {
     pluginId: 'local',
     priority: 10,
     kind: 'local',
-    handle: {} as FileSystemFileHandle,
+    ref: { name: '', token: {} },
     folderId,
   };
 }

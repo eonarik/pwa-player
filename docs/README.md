@@ -11,6 +11,7 @@
 | `data-model.md`   | Типы и интерфейсы: Track, Folder, Album, Source, Metadata             |
 | `plugins.md`      | Контракт LibrarySource + таблица плагинов                             |
 | `server.md`       | Express-сервер: маршруты, прокси, метаданные                          |
+| `native.md`       | Capacitor: сборка APK, версия, cleartext, SAF-план                   |
 | `stores.md`       | Pinia stores: состояние, действия, подписки                           |
 | `services.md`     | Сервисы ядра: audio, library, metadata, download, persistence, backup |
 | `conventions.md`  | Соглашения проекта: UUID, реляционные связи, именование               |

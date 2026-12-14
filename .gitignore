@@ -14,6 +14,13 @@ dist-ssr
 coverage
 *.local
 
+public/assets/android/*.apk
+!public/assets/android/cuei-latest.apk
+
+# Ключи подписи Android
+*.jks
+*.keystore
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

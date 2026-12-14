@@ -8,7 +8,7 @@ export function isSameSource(a: TrackSource, b: TrackSource): boolean {
   if (a.pluginId !== b.pluginId) return false;
   if (a.kind !== b.kind) return false;
   if (a.kind === 'local' && b.kind === 'local') {
-    return a.handle.name === b.handle.name && a.folderId === b.folderId;
+    return a.ref.name === b.ref.name && a.folderId === b.folderId;
   }
   if (a.kind === 'cloud' && b.kind === 'cloud') {
     return a.remotePath === b.remotePath;

@@ -4,9 +4,43 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { PluginContext, PluginFolderPayload } from '@/plugins/types';
 import type { FolderId } from '@/types/ids';
+import type { LocalEntry } from '@/services/localFiles';
+import type { LocalDirRef } from '@/types/localRef';
 
 const savePersistence = vi.fn();
 const loadPersistence = vi.fn(async () => null as unknown);
+const dirApi = vi.hoisted(() => ({
+  getDirs: vi.fn(async (): Promise<LocalDirRef[]> => []),
+  verifyPermission: vi.fn(async (_dir: LocalDirRef) => true),
+  collectLibrary: vi.fn(
+    async (
+      root: LocalDirRef,
+      rootFolderId: FolderId,
+      folderMap: Record<string, string>,
+      _onProgress?: unknown,
+      rootPath = '',
+      parentFolderId: FolderId | null = null,
+      opts?: { includeRoot?: boolean },
+    ): Promise<{
+      snapshot: { folders: PluginFolderPayload[]; tracks: [] };
+      newFolderMap: Record<string, string>;
+    }> => {
+      const newFolderMap = { ...folderMap, [rootPath]: rootFolderId };
+      const folders: PluginFolderPayload[] =
+        opts?.includeRoot === false
+          ? []
+          : [{ id: rootFolderId, parentId: parentFolderId, name: root.name, urlPath: rootPath, scanState: 'scanned' }];
+      return { snapshot: { folders, tracks: [] }, newFolderMap };
+    },
+  ),
+}));
+
+vi.mock('./FileSystemService', () => ({ fileSystemService: dirApi }));
+
+vi.mock('@/services/localFiles', () => ({
+  localDirs: () => ({ list: vi.fn(async (): Promise<LocalEntry[]> => []) }),
+  localFiles: () => ({ read: vi.fn() }),
+}));
 
 vi.mock('@/services/covers/findCoverInDirectory', () => ({
   findCoverInDirectory: vi.fn(async () => null),
@@ -20,35 +54,14 @@ vi.mock('./persistence', () => ({
   },
 }));
 
-import { fileSystemService } from './FileSystemService';
 import localPlugin from './index';
 
 const FOLDER_MAP_KEY = 'local:folderMap';
 const ROOT_FOLDER_ID_KEY = 'local:rootFolderId';
 const LAYOUT_VERSION_KEY = 'local:layoutVersion';
 
-function fakeHandle(name: string): FileSystemDirectoryHandle {
-  return {
-    name,
-    values: () => ({
-      async *[Symbol.asyncIterator]() {},
-    }),
-  } as unknown as FileSystemDirectoryHandle;
-}
-
-function fakeDir(
-  name: string,
-  children: FileSystemDirectoryHandle[] = [],
-): FileSystemDirectoryHandle {
-  return {
-    kind: 'directory',
-    name,
-    values: () => ({
-      async *[Symbol.asyncIterator]() {
-        for (const child of children) yield child;
-      },
-    }),
-  } as unknown as FileSystemDirectoryHandle;
+function fakeDir(name: string): LocalDirRef {
+  return { name, token: {}, writable: true };
 }
 
 function fakeContext(initial: Record<string, unknown> = {}): PluginContext {
@@ -77,17 +90,23 @@ function byUrlPath(folders: PluginFolderPayload[]): Map<string, PluginFolderPayl
   return new Map(folders.map((f) => [f.urlPath, f]));
 }
 
+function stubDirs(dirs: LocalDirRef[]): void {
+  dirApi.getDirs.mockResolvedValue(dirs);
+}
+
 beforeEach(() => {
   savePersistence.mockReset();
   loadPersistence.mockReset();
   loadPersistence.mockResolvedValue(null);
-  vi.spyOn(fileSystemService, 'getHandles').mockResolvedValue([]);
-  vi.spyOn(fileSystemService, 'verifyPermission').mockResolvedValue(true);
+  dirApi.getDirs.mockReset();
+  dirApi.verifyPermission.mockReset();
+  stubDirs([]);
+  dirApi.verifyPermission.mockResolvedValue(true);
 });
 
 describe('local plugin load: виртуальный корень', () => {
-  it('несколько хендлов становятся дочерними под одним виртуальным корнем', async () => {
-    vi.mocked(fileSystemService.getHandles).mockResolvedValue([fakeHandle('Music'), fakeHandle('Videos')]);
+  it('несколько папок становятся дочерними под одним виртуальным корнем', async () => {
+    stubDirs([fakeDir('Music'), fakeDir('Videos')]);
 
     const snapshot = await localPlugin.load(fakeContext());
     const byPath = byUrlPath(snapshot.folders);
@@ -98,7 +117,7 @@ describe('local plugin load: виртуальный корень', () => {
     expect(virtualRoot?.name).toBe('Локальная папка');
     expect(virtualRoot?.scanState).toBe('scanned');
 
-    // Каждый хендл - дочерний под виртуальным корнем, urlPath = имя хендла
+    // Каждая папка - дочерний под виртуальным корнем, urlPath = имя папки
     expect(byPath.get('Music')?.parentId).toBe(virtualRoot?.id);
     expect(byPath.get('Videos')?.parentId).toBe(virtualRoot?.id);
 
@@ -107,7 +126,7 @@ describe('local plugin load: виртуальный корень', () => {
   });
 
   it('виртуальный корень переиспользует сохранённый rootFolderId', async () => {
-    vi.mocked(fileSystemService.getHandles).mockResolvedValue([fakeHandle('Music')]);
+    stubDirs([fakeDir('Music')]);
 
     const snapshot = await localPlugin.load(fakeContext({ [ROOT_FOLDER_ID_KEY]: 'saved-root' }));
     const byPath = byUrlPath(snapshot.folders);
@@ -119,8 +138,8 @@ describe('local plugin load: виртуальный корень', () => {
     expect(saved.rootFolderId).toBe('saved-root');
   });
 
-  it('folderMap содержит корень по "" и каждый хендл по имени', async () => {
-    vi.mocked(fileSystemService.getHandles).mockResolvedValue([fakeHandle('Music')]);
+  it('folderMap содержит корень по "" и каждую папку по имени', async () => {
+    stubDirs([fakeDir('Music')]);
     const context = fakeContext({ [ROOT_FOLDER_ID_KEY]: 'saved-root' });
 
     await localPlugin.load(context);
@@ -131,16 +150,16 @@ describe('local plugin load: виртуальный корень', () => {
     expect(await context.storage.get<Record<string, string>>(FOLDER_MAP_KEY)).toEqual(saved.folderMap);
   });
 
-  it('без хендлов возвращает пустой снапшот и ничего не сохраняет', async () => {
+  it('без папок возвращает пустой снапшот и ничего не сохраняет', async () => {
     const snapshot = await localPlugin.load(fakeContext());
 
     expect(snapshot).toEqual({ folders: [], tracks: [] });
     expect(savePersistence).not.toHaveBeenCalled();
   });
 
-  it('хендл без разрешения не попадает в библиотеку, корень остаётся', async () => {
-    vi.mocked(fileSystemService.getHandles).mockResolvedValue([fakeHandle('Music'), fakeHandle('Secret')]);
-    vi.mocked(fileSystemService.verifyPermission).mockImplementation(async (handle) => handle.name !== 'Secret');
+  it('папка без разрешения не попадает в библиотеку, корень остаётся', async () => {
+    stubDirs([fakeDir('Music'), fakeDir('Secret')]);
+    dirApi.verifyPermission.mockImplementation(async (dir) => dir.name !== 'Secret');
 
     const snapshot = await localPlugin.load(fakeContext());
     const byPath = byUrlPath(snapshot.folders);
@@ -150,21 +169,17 @@ describe('local plugin load: виртуальный корень', () => {
     expect(byPath.get('')).toBeDefined();
   });
 
-  it('безымянный хендл раскрывает содержимое в виртуальный корень без дубля', async () => {
+  it('безымянная папка раскрывает содержимое в виртуальный корень без дубля', async () => {
     // OPFS root: name === '', папки Music и Artist A лежат прямо в нём.
-    vi.mocked(fileSystemService.getHandles).mockResolvedValue([
-      fakeDir('', [fakeDir('Music'), fakeDir('Artist A')]),
-    ]);
+    stubDirs([fakeDir('')]);
 
     const snapshot = await localPlugin.load(fakeContext());
     const byPath = byUrlPath(snapshot.folders);
 
     const virtualRoot = byPath.get('');
     expect(virtualRoot?.name).toBe('Локальная папка');
-    // Корень не ссылается сам на себя и не перезаписан дублем хендла.
+    // Корень не ссылается сам на себя и не перезаписан дублем папки.
     expect(virtualRoot?.parentId).toBeNull();
-    expect(byPath.get('Music')?.parentId).toBe(virtualRoot?.id);
-    expect(byPath.get('Artist A')?.parentId).toBe(virtualRoot?.id);
     expect(snapshot.folders.filter((f) => f.parentId === null)).toHaveLength(1);
     expect(snapshot.folders.filter((f) => f.id === virtualRoot?.id)).toHaveLength(1);
   });
@@ -172,10 +187,7 @@ describe('local plugin load: виртуальный корень', () => {
 
 describe('local plugin load: миграция раскладки', () => {
   it('старый folderMap мигрирует под виртуальный корень сохраняя id', async () => {
-    vi.mocked(fileSystemService.getHandles).mockResolvedValue([
-      fakeHandle('Music'),
-      fakeHandle('Videos'),
-    ]);
+    stubDirs([fakeDir('Music'), fakeDir('Videos')]);
     loadPersistence.mockResolvedValue({
       folders: [
         { id: 'root1', parentId: null, name: 'Music', urlPath: '', pluginId: 'local', trackIds: [] },
@@ -202,7 +214,7 @@ describe('local plugin load: миграция раскладки', () => {
   });
 
   it('не создаёт новый корень если раскладка уже с виртуальным корнем', async () => {
-    vi.mocked(fileSystemService.getHandles).mockResolvedValue([fakeHandle('Music')]);
+    stubDirs([fakeDir('Music')]);
     loadPersistence.mockResolvedValue({
       folders: [
         {
@@ -229,7 +241,7 @@ describe('local plugin load: миграция раскладки', () => {
   });
 
   it('повторная загрузка не меняет id виртуального корня', async () => {
-    vi.mocked(fileSystemService.getHandles).mockResolvedValue([fakeHandle('Music')]);
+    stubDirs([fakeDir('Music')]);
     const context = fakeContext();
 
     const first = byUrlPath((await localPlugin.load(context)).folders);

@@ -1,11 +1,14 @@
 // src/services/download/downloadBlobToFile.ts
 
+import { localDirs } from '@/services/localFiles';
+import type { LocalDirRef, LocalFileRef } from '@/types/localRef';
+
 /**
  * Записывает blob в папку downloadSpace как файл по относительному пути.
  * Переиспользуется и для локального переноса треков, и для скачивания стримов.
  */
 export interface DownloadBlobOptions {
-  targetDir: FileSystemDirectoryHandle;
+  targetDir: LocalDirRef;
   relativePath: string;
   onProgress?: (written: number, total: number) => void;
   signal?: AbortSignal;
@@ -13,7 +16,7 @@ export interface DownloadBlobOptions {
 
 export interface DownloadBlobResult {
   size: number;
-  handle: FileSystemFileHandle;
+  ref: LocalFileRef;
 }
 
 export async function downloadBlobToFile(blob: Blob, options: DownloadBlobOptions): Promise<DownloadBlobResult> {
@@ -23,32 +26,15 @@ export async function downloadBlobToFile(blob: Blob, options: DownloadBlobOption
     throw new DOMException('Aborted', 'AbortError');
   }
 
-  const segments = relativePath.split('/').filter(Boolean);
-  const fileName = segments.pop();
-  if (!fileName) {
-    throw new Error(`Invalid relativePath: "${relativePath}"`);
-  }
-
-  let dir: FileSystemDirectoryHandle = targetDir;
-  for (const seg of segments) {
-    dir = await dir.getDirectoryHandle(seg, { create: true });
-  }
-
-  const fileHandle = await dir.getFileHandle(fileName, { create: true });
-  const writable = await fileHandle.createWritable();
+  const writer = await localDirs().createWriter(targetDir, relativePath);
 
   try {
-    await writable.write(blob);
-    await writable.close();
+    await writer.write(new Uint8Array(await blob.arrayBuffer()));
+    const ref = await writer.close();
     onProgress?.(blob.size, blob.size);
-    return { size: blob.size, handle: fileHandle };
+    return { size: blob.size, ref };
   } catch (err) {
-    await writable.abort().catch(() => {});
-    try {
-      await dir.removeEntry(fileName);
-    } catch {
-      // ignore
-    }
+    await writer.abort();
     throw err;
   }
 }

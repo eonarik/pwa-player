@@ -46,7 +46,7 @@ src/stores/player/
 │   ├── queue.ts       # setQueue/playAll/removeFromQueue/clearQueue/removeTracksByPlugin
 │   ├── navigation.ts  # playAt/next/prev/toggleShuffle/handleTrackEnd
 │   └── errors.ts      # handleAuthError/skipToNextOnError
-├── events.ts          # bindAudioEvents (подписка на AudioService)
+├── events.ts          # bindAudioEvents (подписка на audioService: PlaybackEngine)
 ├── timeLoop.ts        # requestAnimationFrame for currentTime
 ├── playerPersistence.ts # buildState, buildPlayback, flushPlayback
 └── playerRestore.ts   # restorePlayerState, applyRestoredPlayback
