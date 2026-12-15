@@ -10,6 +10,7 @@ import { loadPlugin } from '@/plugins/registry';
 import { createPluginContext } from '@/plugins/context';
 import CreateFolderModal from '../shared/CreateFolderModal.vue';
 import FolderMovePicker from '../shared/FolderMovePicker.vue';
+import { createUploadFilesAction } from './folderUpload';
 import type { FolderRef } from '@/types/folder';
 import type { CloudTrackSource, Track } from '@/types/track';
 import { useLibraryStore } from '@/stores/library';
@@ -118,6 +119,11 @@ const createSubfolderAction: PluginFolderAction = {
     return { kind: 'noop' };
   },
 };
+
+const uploadFilesAction = createUploadFilesAction({
+  isEditMode: getIsEditMode,
+  scanFolder: forceScanFolder,
+});
 
 const renameFolderAction: PluginFolderAction = {
   id: 'disk-rename-folder',
@@ -377,6 +383,7 @@ export default {
   folderActions: [
     editModeToggleAction,
     createSubfolderAction,
+    uploadFilesAction,
     renameFolderAction,
     deleteFolderAction,
     moveFolderAction,

@@ -6,10 +6,11 @@ import { getPlugins, isLinearContent, isLiveStream, loadPlugin, pluginCanDownloa
 import { createPluginContext } from '@/plugins/context';
 import { createLibraryWriter } from '@/stores/library';
 import { localFiles } from '@/services/localFiles';
-import { UploadConflictError } from '@/shared/upload';
 import { DownloadError } from './types';
-import { uploadConflictService } from './uploadConflict';
+import { uploadWithConflict } from './uploadWithConflict';
 import type { DownloadTarget } from './target';
+
+export { withSuffix } from './uploadWithConflict';
 
 type CloudTarget = Extract<DownloadTarget, { kind: 'cloud' }>;
 
@@ -24,14 +25,6 @@ export function baseFileName(track: Pick<Track, 'artist' | 'title'>): string {
   const artist = sanitize(track.artist) || 'Unknown';
   const title = sanitize(track.title) || 'Track';
   return `${artist} - ${title}.mp3`;
-}
-
-/** "song.mp3" + 2 -> "song-2.mp3". */
-export function withSuffix(fileName: string, index: number): string {
-  if (index <= 1) return fileName;
-  const dot = fileName.lastIndexOf('.');
-  if (dot <= 0) return `${fileName}-${index}`;
-  return `${fileName.slice(0, dot)}-${index}${fileName.slice(dot)}`;
 }
 
 /**
@@ -148,7 +141,8 @@ export async function transferTrackToCloud(
   }
 
   const plugin = await loadPlugin(target.pluginId);
-  if (!plugin.uploadFile) {
+  const uploadFile = plugin.uploadFile;
+  if (!uploadFile) {
     throw new Error(`Плагин "${target.pluginId}" не принимает файлы`);
   }
 
@@ -156,29 +150,15 @@ export async function transferTrackToCloud(
   const blob = options.blob ?? (await readSourceBlob(track, source!));
   const baseName = options.fileName ?? baseFileName(track);
 
-  let fileName = baseName;
-  for (let attempt = 0; attempt < 50; attempt++) {
-    options.signal?.throwIfAborted();
+  const uploaded = await uploadWithConflict({
+    uploadFile: (fileName, uploadOptions) =>
+      uploadFile(context, target.parentPath, fileName, blob, uploadOptions),
+    baseName,
+    folderName: target.folderName,
+    signal: options.signal,
+  });
 
-    try {
-      const uploaded = await plugin.uploadFile(context, target.parentPath, fileName, blob);
-      return { path: uploaded.path, source: buildCloudSource(target, uploaded.path), fileName };
-    } catch (err) {
-      if (!(err instanceof UploadConflictError)) throw err;
+  if (!uploaded) return null;
 
-      const choice = await uploadConflictService.resolve(fileName, target.folderName);
-      if (choice === 'cancel') return null;
-
-      if (choice === 'overwrite') {
-        const uploaded = await plugin.uploadFile(context, target.parentPath, fileName, blob, {
-          overwrite: true,
-        });
-        return { path: uploaded.path, source: buildCloudSource(target, uploaded.path), fileName };
-      }
-
-      fileName = withSuffix(baseName, attempt + 2);
-    }
-  }
-
-  throw new Error('Не удалось подобрать свободное имя файла');
+  return { path: uploaded.path, source: buildCloudSource(target, uploaded.path), fileName: uploaded.fileName };
 }

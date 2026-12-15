@@ -135,6 +135,72 @@ test.describe('Core: Отключение локального плагина', 
     await expect(unavailableTrack.getByText('Источник недоступен')).toBeVisible();
   });
 
+  test('карточка на главной меняет набор кнопок после отключения без перезагрузки', async ({ page }) => {
+    const localCard = page.locator('[data-plugin-id="local"]');
+    await localCard.getByTestId('plugin-connect').click();
+
+    await expect(page.locator('[data-testid^="folder-row-"]').first()).toBeVisible();
+    await expect(localCard.getByTestId('plugin-open')).toHaveCount(0);
+
+    // Возвращаемся на главную: карточка должна быть в состоянии «Подключено».
+    await page.goBack();
+    await expect(localCard.getByTestId('plugin-open')).toBeVisible();
+
+    // SPA-переход в настройки плагина кнопкой карточки «Добавить ещё папку».
+    await localCard.getByTestId('plugin-connect').click();
+    await expect(page.getByTestId('settings-action-disconnect')).toBeVisible();
+
+    // Отключаем local через настройки плагина.
+    await page.once('dialog', (dialog) => dialog.accept());
+    await page.getByTestId('settings-action-disconnect').click();
+    await expect(page.getByTestId('settings-action-disconnect')).toHaveCount(0);
+
+    // SPA-возврат на главную: набор кнопок должен переключиться на «Добавить папку».
+    await page.goBack();
+
+    await expect(localCard.getByTestId('plugin-connect')).toBeVisible();
+    await expect(localCard.getByTestId('plugin-open')).toHaveCount(0);
+    await expect(localCard.getByTestId('plugin-connect')).toHaveText(/Добавить папку/);
+  });
+
+  test('удаление и добавление папки в настройках переключает карточку без перезагрузки', async ({ page }) => {
+    // Корень OPFS в e2e-моке без имени, а имя папки участвует в payload действий
+    // настроек. Подменяем выбор на конкретную директорию с настоящим именем.
+    await page.evaluate(async () => {
+      const root = await navigator.storage.getDirectory();
+      const music = await root.getDirectoryHandle('Music');
+      (window as any).showDirectoryPicker = async () => music;
+    });
+
+    const localCard = page.locator('[data-plugin-id="local"]');
+    await localCard.getByTestId('plugin-connect').click();
+    await expect(page.locator('[data-testid^="folder-row-"]').first()).toBeVisible();
+
+    // Настройки плагина через карточку «Добавить ещё папку» (SPA).
+    await page.goBack();
+    await localCard.getByTestId('plugin-connect').click();
+
+    const folderRows = page.locator('[data-testid^="folder-settings-row-"]');
+    await expect(folderRows).toHaveCount(1);
+    await expect(page.getByTestId('settings-action-disconnect')).toBeVisible();
+
+    // Удаляем единственную папку: источник перестаёт быть подключённым.
+    await page.once('dialog', (dialog) => dialog.accept());
+    await folderRows.first().getByTestId('folder-settings-action-remove').click();
+    await expect(folderRows).toHaveCount(0);
+    await expect(page.getByTestId('settings-action-disconnect')).toHaveCount(0);
+
+    // Добавляем папку обратно в настройках: источник снова подключён.
+    await page.getByTestId('settings-action-add-folder').click();
+    await expect(folderRows).toHaveCount(1);
+    await expect(page.getByTestId('settings-action-disconnect')).toBeVisible();
+
+    // SPA-возврат на главную: карточка снова в состоянии «Подключено».
+    await page.goBack();
+    await expect(localCard.getByTestId('plugin-open')).toBeVisible();
+    await expect(localCard.getByTestId('plugin-connect')).toHaveText(/Добавить ещё папку/);
+  });
+
   test('плеер останавливается при отключении текущего трека', async ({ page }) => {
     const localCard = page.locator('[data-plugin-id="local"]');
     await localCard.getByTestId('plugin-connect').click();

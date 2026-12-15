@@ -35,6 +35,7 @@ function statusClass(status: string): string {
       v-for="folder in field.folders"
       :key="folder.name"
       class="flex items-center justify-between gap-3 bg-card-bg px-4 py-3"
+      :data-testid="`folder-settings-row-${folder.name}`"
     >
       <div class="min-w-0 flex-1">
         <p class="truncate text-sm text-fg">{{ folder.name }}</p>
@@ -48,6 +49,7 @@ function statusClass(status: string): string {
           variant="secondary"
           size="sm"
           :disabled="disabled"
+          data-testid="folder-settings-action-rescan"
           @click="emit('action', 'rescan-folder', { name: folder.name })"
         >
           Обновить
@@ -57,6 +59,7 @@ function statusClass(status: string): string {
           variant="danger"
           size="sm"
           :disabled="disabled"
+          data-testid="folder-settings-action-remove"
           @click="emit('action', 'remove-folder', { name: folder.name })"
         >
           Удалить

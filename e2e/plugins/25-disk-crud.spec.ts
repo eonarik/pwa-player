@@ -164,6 +164,52 @@ async function mockYandexDiskCrud(page: Page, tree: Record<string, DiskItem[]>):
     });
   });
 
+  // PUT /upload — имя занято -> 409 { exists: true }, если не overwrite
+  await page.route('**/api/disk/upload**', async (route) => {
+    if (route.request().method() !== 'PUT') return route.fallback();
+
+    const url = new URL(route.request().url());
+    const rawPath = url.searchParams.get('path') ?? '';
+    const name = url.searchParams.get('name') ?? '';
+    const overwrite = url.searchParams.get('overwrite') === '1';
+    const clean = rawPath
+      .replace(/^disk:\//, '')
+      .replace(/^\/+/, '')
+      .replace(/\/+$/, '');
+    writes.push({ method: 'PUT', path: '/upload', body: { path: clean, name, overwrite } });
+
+    if (!tree[clean]) tree[clean] = [];
+
+    const audioExts = ['.mp3', '.flac', '.wav', '.ogg', '.m4a', '.aac', '.opus', '.wma'];
+    const lower = name.toLowerCase();
+    const isAudio = audioExts.some((ext) => lower.endsWith(ext));
+    const exists = tree[clean].some((i) => i.name === name);
+
+    if (exists && !overwrite) {
+      return route.fulfill({
+        status: 409,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: 'Файл уже существует', exists: true }),
+      });
+    }
+
+    if (!exists) {
+      tree[clean].push({
+        type: 'file',
+        name,
+        path: clean ? `${clean}/${name}` : name,
+        isAudio,
+      });
+    }
+
+    const fullPath = clean ? `${clean}/${name}` : name;
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ path: `disk:/${fullPath}` }),
+    });
+  });
+
   // Download
   await page.route('**/api/disk/download**', (route) => route.fulfill({ status: 200, body: 'dummy-audio' }));
 
@@ -536,5 +582,67 @@ test.describe('Yandex Disk: CRUD (edit-mode)', () => {
 
     await page.getByTestId('folder-actions-trigger').click();
     await expect(page.getByTestId('folder-action-disk-move-folder')).toHaveCount(0);
+  });
+
+  test('загружает файл с устройства в текущую папку', async ({ page }) => {
+    const tree: Record<string, DiskItem[]> = {
+      '': [{ type: 'dir', name: 'Music', path: 'disk:/Music' }],
+      'Music': [],
+    };
+
+    const { diskTree, writes } = await mockYandexDiskCrud(page, tree);
+    await bootstrapYandexDisk(page);
+    await openFolder(page, 'Music');
+
+    await page.getByTestId('folder-actions-trigger').click();
+    await page.getByTestId('folder-action-disk-upload-files').click();
+
+    // Пока файлы не выбраны — подтверждение недоступно
+    await expect(page.getByTestId('folder-upload-submit')).toBeDisabled();
+
+    await page.getByTestId('folder-upload-input').setInputFiles({
+      name: 'uploaded.mp3',
+      mimeType: 'audio/mpeg',
+      buffer: Buffer.from('dummy-audio'),
+    });
+    await expect(page.getByTestId('folder-upload-file')).toHaveCount(1);
+    await expect(page.getByTestId('folder-upload-submit')).toBeEnabled();
+
+    await page.getByTestId('folder-upload-submit').click();
+
+    // Файл ушёл в транспорт и появился в папке после force-скана
+    expect(writes.some((w) => w.method === 'PUT' && w.path === '/upload')).toBe(true);
+    expect(diskTree['Music'].some((i) => i.name === 'uploaded.mp3')).toBe(true);
+    const uploadedRow = page.locator('[data-testid^="track-row-"]').filter({ hasText: 'uploaded' }).first();
+    await expect(uploadedRow).toBeVisible({ timeout: 10000 });
+  });
+
+  test('конфликт имени: «Переименовать» сохраняет файл под суффиксом -2', async ({ page }) => {
+    const tree: Record<string, DiskItem[]> = {
+      '': [{ type: 'dir', name: 'Music', path: 'disk:/Music' }],
+      'Music': [{ type: 'file', name: 'song.mp3', path: 'disk:/Music/song.mp3', isAudio: true }],
+    };
+
+    const { diskTree, writes } = await mockYandexDiskCrud(page, tree);
+    await bootstrapYandexDisk(page);
+    await openFolder(page, 'Music');
+
+    await page.getByTestId('folder-actions-trigger').click();
+    await page.getByTestId('folder-action-disk-upload-files').click();
+    await page.getByTestId('folder-upload-input').setInputFiles({
+      name: 'song.mp3',
+      mimeType: 'audio/mpeg',
+      buffer: Buffer.from('dummy-audio'),
+    });
+    await page.getByTestId('folder-upload-submit').click();
+
+    // Первая попытка -> 409, модалка конфликта
+    await expect(page.getByTestId('upload-conflict-rename')).toBeVisible({ timeout: 10000 });
+    await page.getByTestId('upload-conflict-rename').click();
+
+    const uploads = writes.filter((w) => w.path === '/upload');
+    expect(uploads).toHaveLength(2);
+    expect(uploads[1]?.body).toMatchObject({ name: 'song-2.mp3', overwrite: false });
+    expect(diskTree['Music'].some((i) => i.name === 'song-2.mp3')).toBe(true);
   });
 });

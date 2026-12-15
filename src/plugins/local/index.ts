@@ -6,6 +6,7 @@ import type { PluginSnapshot } from '../types';
 import type { FolderId } from '@/types/ids';
 import { newFolderId } from '@/types/ids';
 import { fileSystemService } from './FileSystemService';
+import { isLocalConnected, setLocalConnected } from './connection';
 import { localDirs } from '@/services/localFiles';
 import { localPersistenceService } from './persistence';
 import {
@@ -16,7 +17,6 @@ import {
 import { newTrackId, newTrackSourceId } from '@/types/ids';
 
 const PLUGIN_ID = 'local';
-const CONNECTED_KEY = 'local-connected';
 const FOLDER_MAP_KEY = 'local:folderMap';
 const ROOT_FOLDER_ID_KEY = 'local:rootFolderId';
 
@@ -33,7 +33,7 @@ const localPlugin: LibrarySource = {
   },
 
   isDisconnected(): boolean {
-    return localStorage.getItem(CONNECTED_KEY) !== 'true';
+    return !isLocalConnected();
   },
 
   async connect(_context: PluginContext): Promise<void> {
@@ -42,7 +42,7 @@ const localPlugin: LibrarySource = {
     }
     const { status } = await fileSystemService.pickAndAddFolder();
     if (status === 'cancelled') throw new Error('cancelled');
-    localStorage.setItem(CONNECTED_KEY, 'true');
+    setLocalConnected(true);
   },
 
   async load(context: PluginContext, _options?: LoadOptions): Promise<PluginSnapshot> {
@@ -217,7 +217,8 @@ const localPlugin: LibrarySource = {
   canDownload: false,
 
   async disconnect(context: PluginContext): Promise<void> {
-    localStorage.removeItem(CONNECTED_KEY);
+    // Флаг снимаем до очистки: если очистка упадёт, плагин уже не подключён.
+    setLocalConnected(false);
     context.writer.removeBySource(PLUGIN_ID);
     await localPersistenceService.clear();
     await fileSystemService.clearSavedDirs();

@@ -108,10 +108,6 @@
 │   ├── generate-docs-manifest.ts
 │   └── publishApk.mjs
 ├── server
-│   ├── certs
-│   │   ├── cert.pem
-│   │   ├── key.pem
-│   │   └── localhost.pem
 │   ├── src
 │   │   ├── core
 │   │   │   ├── middleware
@@ -145,8 +141,11 @@
 │   │   │   ├── yandex-self
 │   │   │   └── zvuk
 │   │   ├── shared
+│   │   │   ├── __fixtures__
 │   │   │   ├── aliases.js
 │   │   │   ├── audio.js
+│   │   │   ├── createAppServer.js
+│   │   │   ├── createAppServer.spec.js
 │   │   │   ├── errors.js
 │   │   │   ├── logger.js
 │   │   │   ├── paths.js
@@ -223,6 +222,7 @@
 │   │   │   ├── IconAlertTriangle.vue
 │   │   │   ├── IconArrowDown.vue
 │   │   │   ├── IconArrowLeft.vue
+│   │   │   ├── IconArrowRight.vue
 │   │   │   ├── IconArrowUp.vue
 │   │   │   ├── IconArtist.vue
 │   │   │   ├── IconBell.vue
@@ -246,6 +246,7 @@
 │   │   │   ├── IconLink.vue
 │   │   │   ├── IconListPlay.vue
 │   │   │   ├── IconList.vue
+│   │   │   ├── IconLogout.vue
 │   │   │   ├── IconMaximize.vue
 │   │   │   ├── IconMenu.vue
 │   │   │   ├── IconMinimize.vue
@@ -336,6 +337,9 @@
 │   │   │   ├── ModalLayout.vue
 │   │   │   ├── PageHeader.stories.ts
 │   │   │   ├── PageHeader.vue
+│   │   │   ├── PluginCardActions.stories.ts
+│   │   │   ├── PluginCardActions.vue
+│   │   │   ├── pluginCardAction.ts
 │   │   │   ├── PluginCardIcon.vue
 │   │   │   ├── ProgressBar.stories.ts
 │   │   │   ├── ProgressBar.vue
@@ -444,6 +448,7 @@
 │   │   │   ├── index.ts
 │   │   │   └── manifest.ts
 │   │   ├── local
+│   │   │   ├── connection.ts
 │   │   │   ├── extension.ts
 │   │   │   ├── FileSystemService.spec.ts
 │   │   │   ├── FileSystemService.ts
@@ -455,6 +460,7 @@
 │   │   │   ├── LocalPluginCard.vue
 │   │   │   ├── manifest.ts
 │   │   │   ├── persistence.ts
+│   │   │   ├── settings.spec.ts
 │   │   │   ├── settings.ts
 │   │   │   └── types.ts
 │   │   ├── podcasts
@@ -494,6 +500,7 @@
 │   │   │   ├── movePicker.model.spec.ts
 │   │   │   ├── movePicker.model.ts
 │   │   │   ├── MovePickerNode.vue
+│   │   │   ├── UploadFilesModal.vue
 │   │   │   ├── useEditMode.spec.ts
 │   │   │   ├── useEditMode.ts
 │   │   │   ├── useMovePicker.ts
@@ -510,6 +517,8 @@
 │   │   │   ├── download.ts
 │   │   │   ├── extension.spec.ts
 │   │   │   ├── extension.ts
+│   │   │   ├── folderUpload.spec.ts
+│   │   │   ├── folderUpload.ts
 │   │   │   ├── index.ts
 │   │   │   ├── load.ts
 │   │   │   ├── localMatches.ts
@@ -620,7 +629,10 @@
 │   │   │   ├── transfer.spec.ts
 │   │   │   ├── transfer.ts
 │   │   │   ├── types.ts
-│   │   │   └── uploadConflict.ts
+│   │   │   ├── uploadConflict.spec.ts
+│   │   │   ├── uploadConflict.ts
+│   │   │   ├── uploadWithConflict.spec.ts
+│   │   │   └── uploadWithConflict.ts
 │   │   ├── events
 │   │   │   ├── bus.spec.ts
 │   │   │   └── bus.ts
@@ -806,6 +818,7 @@
 │   │   │   ├── FolderFilters.vue
 │   │   │   └── FolderHeader.vue
 │   │   ├── home
+│   │   │   ├── PluginCard.spec.ts
 │   │   │   └── PluginCard.vue
 │   │   ├── playlist
 │   │   │   └── PlaylistHeader.vue
@@ -856,4 +869,4 @@
 ├── vitest.config.ts
 └── vitest.setup.ts
 
-121 directories, 736 files
+121 directories, 749 files

@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/vue3';
 import IconButton from './IconButton.vue';
 
-const VARIANTS: Array<'default' | 'ghost' | 'danger' | 'active'> = [
+const VARIANTS: Array<'primary' | 'default' | 'ghost' | 'danger' | 'active'> = [
+  'primary',
   'default',
   'ghost',
   'danger',

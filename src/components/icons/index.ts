@@ -19,6 +19,7 @@ import IconDownload from './IconDownload.vue';
 import IconCloudCheck from './IconCloudCheck.vue';
 import IconDots from './IconDots.vue';
 import IconArrowLeft from './IconArrowLeft.vue';
+import IconArrowRight from './IconArrowRight.vue';
 import IconArrowUp from './IconArrowUp.vue';
 import IconArrowDown from './IconArrowDown.vue';
 import IconChevronLeft from './IconChevronLeft.vue';
@@ -51,6 +52,7 @@ import IconWarning from './IconWarning.vue';
 import IconGrid from './IconGrid.vue';
 import IconBell from './IconBell.vue';
 import IconInfo from './IconInfo.vue';
+import IconLogout from './IconLogout.vue';
 
 export const ICONS: Record<string, Component> = {
   x: IconX,
@@ -70,6 +72,7 @@ export const ICONS: Record<string, Component> = {
   'cloud-check': IconCloudCheck,
   dots: IconDots,
   'arrow-left': IconArrowLeft,
+  'arrow-right': IconArrowRight,
   'arrow-up': IconArrowUp,
   'arrow-down': IconArrowDown,
   'chevron-left': IconChevronLeft,
@@ -102,6 +105,7 @@ export const ICONS: Record<string, Component> = {
   grid: IconGrid,
   bell: IconBell,
   info: IconInfo,
+  logout: IconLogout,
 };
 
 export type IconName = keyof typeof ICONS;

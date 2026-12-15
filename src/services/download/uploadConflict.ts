@@ -1,8 +1,19 @@
 // src/services/download/uploadConflict.ts
 
+import { defineAsyncComponent } from 'vue';
 import { modalService } from '@/services/ui/ModalService';
 
 export type UploadConflictChoice = 'overwrite' | 'rename' | 'cancel';
+
+/**
+ * Ленивый импорт модалки конфликта.
+ * `ModalHost` рендерит компонент через `<component :is>`, поэтому нужен
+ * именно `defineAsyncComponent`: голая функция `() => import(...)` для
+ * `<component :is>` выглядит как functional-компонент и рисует `[object Promise]`.
+ */
+const UploadConflictModal = defineAsyncComponent(
+  () => import('@/components/download/UploadConflictModal.vue'),
+);
 
 export interface UploadConflictResult {
   choice: UploadConflictChoice;
@@ -47,7 +58,7 @@ class UploadConflictService {
       .show<UploadConflictResult>({
         title: 'Файл уже существует',
         type: 'custom',
-        component: () => import('@/components/download/UploadConflictModal.vue'),
+        component: UploadConflictModal,
         props: { fileName, folderName },
         disableBackdropClose: true,
       })

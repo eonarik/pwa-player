@@ -182,7 +182,17 @@ interface PluginFolderAction {
 }
 
 type FolderActionResult = { kind: 'noop' } | { kind: 'navigate'; pluginId: string; urlPath: string };
+
+interface FolderActionContext {
+  folder: FolderRef; // папка, у которой открыли действие
+  showToast: (message: string, type?: 'info' | 'success' | 'error') => void;
+  isEditMode: boolean; // текущее состояние edit-mode плагина
+}
 ```
+
+Загрузка файлов с устройства сделана через это же действие: `folderAction` Яндекса
+открывает `UploadFilesModal` и грузит файлы в папку, конфликт имён решает
+`uploadConflictService` (см. `docs/services.md`).
 
 ## PluginContext (инструменты плагина)
 

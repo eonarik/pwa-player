@@ -13,6 +13,8 @@ const h = vi.hoisted(() => ({
   setLibrary: vi.fn(),
   folders: {} as Record<string, FolderRef>,
   disconnect: vi.fn(async () => undefined),
+  /** Фактическое состояние флага у плагина: disconnect его снимает. */
+  disconnected: false,
   connect: vi.fn(async () => undefined),
   load: vi.fn(),
   releaseCurrent: vi.fn(),
@@ -82,9 +84,13 @@ describe('usePluginActions', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     h.folders = {};
+    h.disconnected = false;
+    h.disconnect.mockImplementation(async () => {
+      h.disconnected = true;
+    });
     h.load.mockResolvedValue(snapshotStub());
     h.loadPlugin.mockResolvedValue({
-      isDisconnected: () => false,
+      isDisconnected: () => h.disconnected,
       load: h.load,
       connect: h.connect,
       disconnect: h.disconnect,
@@ -97,6 +103,24 @@ describe('usePluginActions', () => {
     expect(h.disconnect).toHaveBeenCalled();
     expect(h.setPluginDisconnected).toHaveBeenCalledWith('disk', true);
     expect(h.releaseCurrent).toHaveBeenCalled();
+  });
+
+  it('ошибка очистки при отключении не оставляет плагин подключённым', async () => {
+    h.disconnect.mockImplementation(async () => {
+      h.disconnected = true;
+      throw new Error('cleanup failed');
+    });
+
+    await expect(disconnectPluginById('disk')).rejects.toThrow('cleanup failed');
+    expect(h.setPluginDisconnected).toHaveBeenCalledWith('disk', true);
+  });
+
+  it('ошибка отключения без снятия флага не помечает плагин отключённым', async () => {
+    h.disconnect.mockRejectedValue(new Error('boom'));
+
+    await expect(disconnectPluginById('disk')).rejects.toThrow('boom');
+    expect(h.setPluginDisconnected).not.toHaveBeenCalledWith('disk', true);
+    expect(h.releaseCurrent).not.toHaveBeenCalled();
   });
 
   it('отключённый источник не грузится из облака при открытии', async () => {

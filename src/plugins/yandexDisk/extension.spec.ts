@@ -32,6 +32,7 @@ vi.mock('./YandexDiskService', () => ({
     createFolder: vi.fn().mockResolvedValue({ ok: true, path: 'music/sub' }),
     moveResource: vi.fn().mockResolvedValue({ ok: true }),
     removeResource: vi.fn().mockResolvedValue({ ok: true }),
+    uploadFile: vi.fn().mockResolvedValue({ path: 'disk:/music/song.mp3' }),
   },
 }));
 
@@ -130,6 +131,18 @@ describe('yandexDisk extension', () => {
     const create = ext.folderActions?.find((a) => a.id === 'disk-create-folder');
     expect(create).toBeDefined();
     await create!.run({ folder: foldersMap['f1']!, showToast: showToastMock, isEditMode: true });
+  });
+
+  it('upload action registered and gated by editMode', async () => {
+    localStorage.removeItem('yandex:editMode');
+    const off = await loadExt(false);
+    expect(off.folderActions?.find((a) => a.id === 'disk-upload-files')!.shouldShow(foldersMap['f1']!)).toBe(false);
+
+    const on = await loadExt(true);
+    const upload = on.folderActions?.find((a) => a.id === 'disk-upload-files');
+    expect(upload).toBeDefined();
+    expect(upload!.shouldShow(foldersMap['f1']!)).toBe(true);
+    expect(upload!.shouldShow({ ...foldersMap['f1']!, pluginId: 'radio' })).toBe(false);
   });
 
   it('deleteTrackAction runs for cloud track', async () => {

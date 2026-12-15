@@ -10,9 +10,9 @@ import type { DisplayPlugin } from '@/composables/usePluginsList';
 
 const isMobile = ref(false);
 
-vi.mock('@vueuse/core', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@vueuse/core')>();
-  return { ...actual, useMediaQuery: () => isMobile.value };
+vi.mock('@/composables/useMediaQuery', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/composables/useMediaQuery')>();
+  return { ...actual, useMediaQuery: () => isMobile };
 });
 
 function makePlugin(overrides: Partial<DisplayPlugin> = {}): DisplayPlugin {
@@ -44,11 +44,16 @@ function mountCard(plugin: DisplayPlugin, extra: Record<string, unknown> = {}) {
 }
 
 describe('LocalPluginCard', () => {
-  it('подключен: показывает кнопки connect и open', () => {
+  it('подключен: показывает кнопки connect и open, переход последним', () => {
     const wrapper = mountCard(makePlugin());
 
     expect(wrapper.find('[data-testid="plugin-open"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="plugin-connect"]').exists()).toBe(true);
+
+    const order = wrapper
+      .findAll('[data-testid^="plugin-"]')
+      .map((node) => node.attributes('data-testid'));
+    expect(order).toEqual(['plugin-connect', 'plugin-open']);
   });
 
   it('подключен: connect эмитит open-settings (не connect)', async () => {
@@ -68,25 +73,33 @@ describe('LocalPluginCard', () => {
     expect(wrapper.emitted('open')).toHaveLength(1);
   });
 
-  it('подключен: на мобиле иконка настроек эмитит open-settings', async () => {
+  it('подключен: на мобиле иконки add/open эмитят open-settings и open', async () => {
     isMobile.value = true;
     try {
       const wrapper = mountCard(makePlugin());
 
-      expect(wrapper.find('[data-testid="plugin-connect"]').exists()).toBe(false);
-      await wrapper.find('[data-testid="plugin-open-settings"]').trigger('click');
+      const connect = wrapper.find('[data-testid="plugin-connect"]');
+      expect(connect.attributes('aria-label')).toBe('Добавить ещё папку');
+      expect(connect.text()).toBe('');
+
+      await connect.trigger('click');
 
       expect(wrapper.emitted('open-settings')).toHaveLength(1);
+
+      const open = wrapper.find('[data-testid="plugin-open"]');
+      expect(open.attributes('aria-label')).toBe('Открыть');
+
+      await open.trigger('click');
+      expect(wrapper.emitted('open')).toHaveLength(1);
     } finally {
       isMobile.value = false;
     }
   });
 
-  it('отключен: одна кнопка connect, нет open и open-settings', async () => {
+  it('отключен: одна кнопка connect, нет open', async () => {
     const wrapper = mountCard(makePlugin({ isDisconnected: true }));
 
     expect(wrapper.find('[data-testid="plugin-open"]').exists()).toBe(false);
-    expect(wrapper.find('[data-testid="plugin-open-settings"]').exists()).toBe(false);
 
     const btn = wrapper.find('[data-testid="plugin-connect"]');
     expect(btn.exists()).toBe(true);

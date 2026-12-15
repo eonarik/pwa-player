@@ -127,6 +127,7 @@
 | `downloadUrlToFile.ts`    | `downloadUrlToFile(url, options)`                                                   | Скачивание URL → файл (streaming)                    |
 | `target.ts`               | `resolveDownloadTarget()`, `DownloadTarget`, `ResolvedDownloadTarget`               | Назначение скачивания (local или cloud)              |
 | `transfer.ts`             | `transferTrackToCloud()`, `attachCloudSource()`, `pickTransferSource()`, `baseFileName()` | Перенос трека в облачную папку + cloud-source  |
+| `uploadWithConflict.ts`   | `uploadWithConflict()`, `withSuffix()`, `UploadWithConflictOptions`                 | Загрузка с разрешением конфликта имён (общий)        |
 | `uploadConflict.ts`       | `uploadConflictService` (`beginBatch`/`endBatch`/`resolve`)                         | Вопрос о конфликте имён на весь пакет                |
 | `types.ts`                | `TrackDownloadState`, `DownloadError`, `SyncIssues`, `SyncReport`, `SelectedIssues` | Типы                                                 |
 

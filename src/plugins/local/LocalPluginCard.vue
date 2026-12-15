@@ -1,11 +1,10 @@
 <!-- src/plugins/local/LocalPluginCard.vue -->
 
 <script setup lang="ts">
-import Button from '@/components/atoms/Button.vue';
-import IconButton from '@/components/atoms/IconButton.vue';
+import PluginCardActions from '@/components/molecules/PluginCardActions.vue';
 import PluginCardIcon from '@/components/molecules/PluginCardIcon.vue';
+import type { PluginCardAction } from '@/components/molecules/pluginCardAction';
 import type { DisplayPlugin, SessionStatus } from '@/composables/usePluginsList';
-import { useMediaQuery } from '@vueuse/core';
 import { computed } from 'vue';
 
 const props = defineProps<{
@@ -33,7 +32,38 @@ const statusText = computed(() => {
   return 'Отключено';
 });
 
-const isMobile = useMediaQuery('(max-width: 768px)');
+const actions = computed<PluginCardAction[]>(() => {
+  if (isConnected.value) {
+    return [
+      {
+        testid: 'plugin-connect',
+        label: 'Добавить ещё папку',
+        icon: 'plus',
+        disabled: props.isChecking || props.isOpening,
+        run: () => emit('open-settings'),
+      },
+      {
+        testid: 'plugin-open',
+        label: 'Открыть',
+        icon: 'arrow-right',
+        primary: true,
+        disabled: props.isChecking || props.isOpening,
+        run: () => emit('open'),
+      },
+    ];
+  }
+
+  return [
+    {
+      testid: 'plugin-connect',
+      label: props.isBusy ? 'Подключение…' : 'Добавить папку',
+      icon: props.isBusy ? 'spinner' : 'plus',
+      iconClass: props.isBusy ? 'animate-spin' : undefined,
+      disabled: !props.plugin.available || props.isBusy || props.isChecking,
+      run: () => emit('connect'),
+    },
+  ];
+});
 </script>
 
 <template>
@@ -49,35 +79,6 @@ const isMobile = useMediaQuery('(max-width: 768px)');
       </p>
     </div>
 
-    <div class="flex shrink-0 items-center gap-2">
-      <!-- Подключен: добавить ещё папку + открыть -->
-      <template v-if="isConnected">
-        <IconButton
-          v-if="isMobile"
-          icon="folder"
-          :disabled="isChecking || isOpening"
-          data-testid="plugin-open-settings"
-          @click="emit('open-settings')"
-        />
-        <Button v-else :disabled="isChecking || isOpening" data-testid="plugin-connect" @click="emit('open-settings')">
-          Добавить ещё папку
-        </Button>
-        <Button variant="primary" :disabled="isChecking || isOpening" data-testid="plugin-open" @click="emit('open')">
-          Открыть
-        </Button>
-      </template>
-
-      <!-- Отключен: одна кнопка добавить папку -->
-      <button
-        v-else
-        type="button"
-        class="rounded-btn bg-card-bg px-4 py-2 text-sm text-fg transition hover:bg-hover-bg disabled:cursor-not-allowed disabled:opacity-50"
-        :disabled="!plugin.available || isBusy || isChecking"
-        data-testid="plugin-connect"
-        @click="emit('connect')"
-      >
-        {{ isBusy ? 'Подключение…' : 'Добавить папку' }}
-      </button>
-    </div>
+    <PluginCardActions :actions="actions" />
   </div>
 </template>

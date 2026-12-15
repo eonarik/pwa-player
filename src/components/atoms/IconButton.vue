@@ -9,7 +9,7 @@ import Icon from './Icon.vue';
 const props = withDefaults(
   defineProps<{
     size?: 'sm' | 'md' | 'lg';
-    variant?: 'default' | 'ghost' | 'danger' | 'active';
+    variant?: 'primary' | 'default' | 'ghost' | 'danger' | 'active';
     disabled?: boolean;
     label?: string;
     tooltip?: string;
@@ -42,6 +42,12 @@ const sizeClasses = computed(() => {
 });
 
 const variantClasses = computed(() => {
+  // Акцентное действие: фон сохраняется и в disabled, как у Button.
+  if (props.variant === 'primary') {
+    return props.disabled
+      ? 'bg-accent text-bg opacity-50 cursor-not-allowed'
+      : 'bg-accent text-bg hover:bg-accent-hover';
+  }
   if (props.disabled) return 'text-fg-disabled cursor-not-allowed opacity-50';
   if (props.variant === 'danger') return 'text-fg-subtle hover:bg-hover-bg hover:text-red-400';
   if (props.variant === 'active') return 'text-active bg-active/10 hover:bg-active/20';

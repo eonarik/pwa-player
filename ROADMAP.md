@@ -93,6 +93,12 @@
       вход в APK по диплинку через Bearer и `X-Self-Token`, `yarn apk:prod`
       (сборка, подпись, публикация в `public/assets/android`) и ссылка
       «Скачать APK» в `Настройки → О приложении` (`docs/native.md`).
+- [x] [CUEI-0061] Яндекс.Диск: загрузка файлов с устройства в текущую папку.
+      Реализовано в 0.23.1: `PluginFolderAction` «Загрузить файлы» в
+      `src/plugins/yandexDisk/folderUpload.ts`, модалка выбора файлов
+      (`src/plugins/shared/UploadFilesModal.vue`), конфликт имён через
+      `uploadConflictService` / `uploadWithConflict` (перезаписать, переименовать,
+      применить ко всем, отмена), после загрузки - перескан папки.
 
 ## cancelled
 
@@ -112,6 +118,11 @@
   Осталось: Spotify и YouTube (нужен API с авторизацией).
 - [-] [CUEI-0043] Обрыв по таймауту. zvuk может не отадвать треки (UND_ERR_CONNECT_TIMEOUT: fetch failed (Connect Timeout Error (attempted address: cdn67.zvuk.com:443, timeout: 10000ms))). Проверить, что это значит (возможно поменялся id трека)
   upd: проблема из-за просроченного токена.
+- [-] [CUEI-0056] Runtime-кэширование SW (workbox `runtimeCaching` в `vite.config.ts`): обложки -
+  cache-first + expiration; GET `/api/track-metadata` - stale-while-revalidate; auth-запросы -
+  network-only. Критерии: обложки и кэш метаданных доступны офлайн после первого онлайн-запуска.
+- [-] [CUEI-0057] Персистентный кэш обложек: `CoverBlobCache` - only in-memory LRU, обложки пропадают
+  при перезапуске и офлайн. Перенести blob'ы в IndexedDB с LRU-эвикцией и бюджетом объёма.
 
 ## todo
 
@@ -125,6 +136,26 @@
 #### Логии
 
 #### other
+
+#### offline-first
+
+Эпик: offline-first стратегия. Offline-ядро уже есть (IDB: библиотека/плейлисты/история/альбомы,
+локальные файлы FSA/SAF, `navigator.storage.persist()`), но при потере сети приложение деградирует:
+обложки только в памяти, API-ответы не кэшируются (SW кэширует лишь шелл), нет глобального статуса
+сети, синк только по ручному действию. Блокер офлайн-ядра: CUEI-0053 (ежедневный перезапрос доступа
+к папке скачивания).
+
+- [ ] [CUEI-0055] NetworkStatusService: центральный статус online/offline (события `online`/`offline`,
+      в APK через `@capacitor/network`), глобальный баннер «Офлайн», гейтинг действий: cloud/streaming
+      операции блокируются при отсутствии сети. `isOffline` из `usePluginsList` перенести сюда.
+      Критерии: баннер показывается при потере сети; действия облачных плагинов задизейблены; юнит-тесты.
+- [ ] [CUEI-0058] Автосинк при возврате в сеть: событие `online` - дебаунс `SyncService.syncAll()` +
+      повторная проверка отключённых плагинов (снятие `isDisconnected`). Зависит от CUEI-0055.
+- [ ] [CUEI-0059] Офлайн-очередь (outbox) для серверных write-операций (комментарии Логий, обратная
+      связь): запись в IDB, отправка при возврате в сеть, дедупликация. Фаза 2, после CUEI-0055/0058.
+- [ ] [CUEI-0060] E2E офлайн-сценарии: расширить `e2e/core/03-offline-cache.spec.ts` - запуск приложения
+      без сети (precache-шелл из SW), воспроизведение скачанного трека, обложки в офлайн-режиме.
+      Локаторы только `data-testid`.
 
 ### low priority
 

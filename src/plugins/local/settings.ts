@@ -1,6 +1,7 @@
 // src/plugins/local/settings.ts
 
 import { fileSystemService } from './FileSystemService';
+import { isLocalConnected, setLocalConnected } from './connection';
 import { localDirs } from '@/services/localFiles';
 import { createLibraryWriter } from '@/stores/library';
 import { toastService } from '@/services/ui/ToastService';
@@ -39,7 +40,7 @@ export async function getLocalSettingsSchema(): Promise<PluginSettingsSchema> {
   ];
 
   // Действие отключения имеет смысл только когда источник подключен.
-  if (localStorage.getItem('local-connected') === 'true') {
+  if (isLocalConnected()) {
     fields.push({
       type: 'action',
       id: 'disconnect',
@@ -100,6 +101,9 @@ async function addFolder(): Promise<void> {
     }
 
     toastService.success(`Папка «${name}» добавлена`);
+    // После добавления папка есть, значит источник подключён: без отметки
+    // карточка на главной осталась бы в состоянии «Добавить папку».
+    setLocalConnected(true);
     await rebuildAndSave();
   } catch (err) {
     logger.error('[local-settings] add folder failed', err);
@@ -136,6 +140,10 @@ async function removeFolder(name: string): Promise<void> {
 
   try {
     await fileSystemService.forgetDir(name);
+    // Папок не осталось, источник больше не подключён: карточка должна
+    // вернуться к «Добавить папку» без перезагрузки страницы.
+    const dirs = await fileSystemService.getDirs();
+    if (dirs.length === 0) setLocalConnected(false);
     await rebuildAndSave();
     toastService.success(`Папка «${name}» удалена`);
   } catch (err) {
@@ -145,7 +153,7 @@ async function removeFolder(name: string): Promise<void> {
 }
 
 async function rebuildAndSave(): Promise<void> {
-  const { loadPlugin } = await import('@/plugins/registry');
+  const { loadPlugin, setPluginDisconnected } = await import('@/plugins/registry');
   const { createPluginContext } = await import('@/plugins/context');
 
   // Пересобираем библиотеку из ФС: load() сканирует корни, обновляет folderMap/
@@ -159,6 +167,10 @@ async function rebuildAndSave(): Promise<void> {
   // иначе удалённые/перестроенные папки останутся в сторе.
   await writer.removeBySource(PLUGIN_ID);
   await writer.setLibrary(snapshot, PLUGIN_ID);
+
+  // Плагин остаётся источником истины о своём флаге, но ядро должно узнать о
+  // смене: иначе карточка на главной держит старый набор кнопок до перезагрузки.
+  setPluginDisconnected(PLUGIN_ID, plugin.isDisconnected?.() ?? false);
 }
 
 async function disconnectLocal(): Promise<void> {

@@ -5,7 +5,8 @@ import PluginCardIcon from '@/components/molecules/PluginCardIcon.vue';
 import { findHomeCard } from '@/plugins/extensions';
 import type { DisplayPlugin, SessionStatus } from '@/composables/usePluginsList';
 import { computed, defineAsyncComponent, type Component } from 'vue';
-import Button from '@/components/atoms/Button.vue';
+import PluginCardActions from '@/components/molecules/PluginCardActions.vue';
+import type { PluginCardAction } from '@/components/molecules/pluginCardAction';
 
 const props = defineProps<{
   plugin: DisplayPlugin;
@@ -54,6 +55,82 @@ const statusText = computed(() => {
 });
 
 const pluginDisabled = computed(() => !props.plugin.available || props.sessionStatus === 'unavailable');
+
+const connectAction = computed<PluginCardAction>(() => ({
+  testid: 'plugin-connect',
+  label: props.isBusy ? 'Подключение…' : 'Подключить',
+  icon: props.isBusy ? 'spinner' : 'link',
+  iconClass: props.isBusy ? 'animate-spin' : undefined,
+  primary: true,
+  disabled: props.isBusy || props.isChecking || pluginDisabled.value,
+  run: () => emit('connect'),
+}));
+
+const actions = computed<PluginCardAction[]>(() => {
+  const blocked = props.isChecking || pluginDisabled.value;
+  const blockedOpen = blocked || props.isOpening;
+
+  // Переход в плагин всегда последняя кнопка карточки.
+  if (props.plugin.isStateless) {
+    const list: PluginCardAction[] = [];
+
+    if (props.plugin.hasCustomData) {
+      list.push({
+        testid: 'plugin-clear',
+        label: 'Очистить',
+        icon: 'trash',
+        disabled: blocked,
+        run: () => emit('disconnect'),
+      });
+    }
+
+    list.push({
+      testid: 'plugin-open',
+      label: 'Открыть',
+      icon: 'arrow-right',
+      primary: true,
+      disabled: blockedOpen,
+      run: () => emit('open'),
+    });
+
+    return list;
+  }
+
+  if (!props.plugin.isDisconnected) {
+    return [
+      {
+        testid: 'plugin-disconnect',
+        label: 'Отключить',
+        icon: 'logout',
+        disabled: props.isBusy || blocked,
+        run: () => emit('disconnect'),
+      },
+      {
+        testid: 'plugin-open',
+        label: 'Открыть',
+        icon: 'arrow-right',
+        primary: true,
+        disabled: blockedOpen,
+        run: () => emit('open'),
+      },
+    ];
+  }
+
+  if (props.plugin.spaceAvailable && props.plugin.hasLocalFiles) {
+    return [
+      {
+        testid: 'plugin-open-local',
+        label: 'Открыть локально',
+        icon: 'folder',
+        disabled: blockedOpen,
+        run: () => emit('open-local'),
+      },
+      connectAction.value,
+    ];
+  }
+
+  return [{ ...connectAction.value, disabled: !props.plugin.available || connectAction.value.disabled }];
+});
 </script>
 
 <template>
@@ -83,72 +160,7 @@ const pluginDisabled = computed(() => !props.plugin.available || props.sessionSt
         </p>
       </div>
 
-      <div class="flex shrink-0 items-center gap-2">
-        <template v-if="plugin.isStateless">
-          <Button
-            variant="primary"
-            :disabled="isChecking || isOpening || pluginDisabled"
-            data-testid="plugin-open"
-            @click="emit('open')"
-          >
-            Открыть
-          </Button>
-          <Button
-            v-if="plugin.hasCustomData"
-            :disabled="isChecking || pluginDisabled"
-            data-testid="plugin-clear"
-            @click="emit('disconnect')"
-          >
-            Очистить
-          </Button>
-        </template>
-
-        <template v-else-if="!plugin.isDisconnected">
-          <Button
-            variant="primary"
-            :disabled="isChecking || isOpening || pluginDisabled"
-            data-testid="plugin-open"
-            @click="emit('open')"
-          >
-            Открыть
-          </Button>
-          <Button
-            :disabled="isBusy || isChecking || pluginDisabled"
-            data-testid="plugin-disconnect"
-            @click="emit('disconnect')"
-          >
-            Отключить
-          </Button>
-        </template>
-
-        <template v-else-if="plugin.spaceAvailable && plugin.hasLocalFiles">
-          <Button
-            :disabled="isChecking || isOpening || pluginDisabled"
-            data-testid="plugin-open-local"
-            @click="emit('open-local')"
-          >
-            Открыть локально
-          </Button>
-          <Button
-            variant="primary"
-            :disabled="isBusy || isChecking || pluginDisabled"
-            data-testid="plugin-connect"
-            @click="emit('connect')"
-          >
-            {{ isBusy ? 'Подключение…' : 'Подключить' }}
-          </Button>
-        </template>
-
-        <Button
-          v-else
-          variant="primary"
-          :disabled="!plugin.available || isBusy || isChecking || pluginDisabled"
-          data-testid="plugin-connect"
-          @click="emit('connect')"
-        >
-          {{ isBusy ? 'Подключение…' : 'Подключить' }}
-        </Button>
-      </div>
+      <PluginCardActions :actions="actions" />
     </div>
   </div>
 </template>

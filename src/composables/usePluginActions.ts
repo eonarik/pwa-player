@@ -23,8 +23,13 @@ export interface OpenPluginOptions {
  */
 export async function disconnectPluginById(pluginId: string): Promise<void> {
   const plugin = await loadPlugin(pluginId);
-  await plugin.disconnect(createPluginContext(pluginId));
-  setPluginDisconnected(pluginId, true);
+  try {
+    await plugin.disconnect(createPluginContext(pluginId));
+  } finally {
+    // Плагин снимает свой флаг до очистки данных, поэтому фактическое состояние
+    // перечитываем даже при ошибке: иначе карточка осталась бы «подключённой».
+    setPluginDisconnected(pluginId, plugin.isDisconnected?.() ?? true);
+  }
 
   // Останавливаем плеер, если текущий трек был из этого плагина.
   const player = usePlayerStore();
